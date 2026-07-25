@@ -13,39 +13,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.ppt_master.svg_layouts import LayoutSpec, render_layout  # noqa: E402
-from scripts.validate_project_contract import confirmation_digest, default_visual_profile  # noqa: E402
+from scripts.validate_project_contract import confirmation_digest  # noqa: E402
 
 
 CANVAS_W = 1280
 CANVAS_H = 720
-
-
-def page_schema(demo: dict[str, object], slide_id: str) -> dict[str, object]:
-    legacy = str(demo["density"])
-    density = {"anchor": "balanced", "dense": "dense", "breathing": "breathing"}[legacy]
-    rhythm_role = {"anchor": "anchor", "dense": "continuity", "breathing": "transition"}[legacy]
-    archetype = str(demo["layout_archetype"])
-    purpose = {
-        "funnel": "process",
-        "flywheel": "process",
-        "swimlane": "process",
-        "iceberg": "summary",
-    }[archetype]
-    emphasis = "single-focal" if legacy == "anchor" else "distributed" if legacy == "dense" else "ranked"
-    items = [str(item) for item in demo["items"]]
-    result: dict[str, object] = {
-        "schema": "ghb.page-schema.v1",
-        "slide_id": slide_id,
-        "page_purpose": purpose,
-        "layout_variant": f"{archetype}/default",
-        "density": density,
-        "rhythm_role": rhythm_role,
-        "emphasis": emphasis,
-        "budgets": {"max_text_chars": min(240, 80 + sum(map(len, items))), "max_nodes": len(items)},
-    }
-    if emphasis == "single-focal":
-        result["focal_target"] = "primary-structure"
-    return result
 
 
 DEMOS = [
@@ -115,17 +87,17 @@ def build_page(index: int, demo: dict[str, object]) -> str:
   </g>
   <g id="header">
     <rect x="88" y="132" width="6" height="40" fill="#AB1F29"/>
-    <text x="108" y="162" font-size="30" font-weight="bold" fill="#2B2B2B" font-family="'Arial Black', 'Source Han Sans SC', 'Microsoft YaHei', Arial, sans-serif">Extended Layout Demo</text>
+    <text x="108" y="162" font-size="30" font-weight="bold" fill="#2B2B2B" font-family="'Arial Black', 'Microsoft YaHei', Arial, sans-serif">Extended Layout Demo</text>
     <line x1="88" y1="190" x2="1192" y2="190" stroke="#E0E0E0" stroke-width="1"/>
-    <text x="1192" y="162" text-anchor="end" font-size="14" fill="#AB1F29" font-family="'Source Han Sans SC', 'Microsoft YaHei', Arial, sans-serif">{demo["part"]}</text>
+    <text x="1192" y="162" text-anchor="end" font-size="14" fill="#AB1F29" font-family="'Microsoft YaHei', Arial, sans-serif">{demo["part"]}</text>
   </g>
   <g id="content-lead">
-    <text x="140" y="228" font-size="24" font-weight="bold" fill="#2B2B2B" font-family="'Source Han Sans SC', 'Microsoft YaHei', Arial, sans-serif">{demo["title"]}</text>
-    <text x="140" y="255" font-size="18" fill="#6E6E73" font-family="'Source Han Sans SC', 'Microsoft YaHei', Arial, sans-serif">{demo["message"]}</text>
+    <text x="140" y="228" font-size="24" font-weight="bold" fill="#2B2B2B" font-family="'Microsoft YaHei', Arial, sans-serif">{demo["title"]}</text>
+    <text x="140" y="255" font-size="18" fill="#6E6E73" font-family="'Microsoft YaHei', Arial, sans-serif">{demo["message"]}</text>
   </g>
   {fragment}
   <g id="footer">
-    <text x="1192" y="696" text-anchor="end" font-size="13" fill="#999999" font-family="'Source Han Sans SC', 'Microsoft YaHei', Arial, sans-serif">{index:02d} / 04</text>
+    <text x="1192" y="696" text-anchor="end" font-size="13" fill="#999999" font-family="'Microsoft YaHei', Arial, sans-serif">{index:02d} / 04</text>
   </g>
 </svg>
 """
@@ -171,7 +143,6 @@ def main() -> int:
                 "reason": demo["reason"],
                 "alternatives": demo["alternatives"],
                 "claim_ids": [claim_id],
-                "page_schema": page_schema(demo, f"body-{index:02d}"),
             }
         if demo["layout_archetype"] == "flywheel":
             row["loop_closure"] = "Refer strengthens Acquire"
@@ -181,10 +152,6 @@ def main() -> int:
 
     (output_dir / "layout_plan.json").write_text(
         json.dumps(layout_plan, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    (output_dir / "visual_profile.json").write_text(
-        json.dumps(default_visual_profile(), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     sources_dir = output_dir / "sources"

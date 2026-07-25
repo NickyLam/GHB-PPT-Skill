@@ -1,18 +1,6 @@
 # SVG Layout Catalog
 
-For deterministic component rendering, prefer the constrained
-`ghb.layout-schema.v1` entrypoint exposed by
-`scripts/ppt_master/svg_layouts.py::render_layout_schema`. Call
-`validate_layout_schema` first and act on its `suggestion` field before emitting
-SVG. The schema accepts an archetype, a budgeted title, visible nodes, density,
-variant, emphasis, source reference, and optional geometry. It does not replace
-manual composition for anchor pages.
-
-Use this catalog after content confirmation and before writing body-slide SVG.
-Pick a semantic `layout_archetype` for every body slide, write it into
-`layout_plan.json`, and put the same value on the main SVG content group as
-`data-layout="<layout_archetype>"`. The value describes the composition; it
-does not require a built-in renderer.
+Use this catalog after content confirmation and before writing body-slide SVG. Pick a `layout_archetype` for every body slide, write it into `layout_plan.json`, and put the same value on the main SVG content group as `data-layout="<layout_archetype>"`.
 
 ## Layout Plan Contract
 
@@ -24,8 +12,7 @@ Create `layout_plan.json` in the project root:
     "slide": 3,
     "message": "能力建设要先有平台底座，再叠加流程和治理",
     "layout_archetype": "pyramid",
-    "density": "balanced",
-    "rhythm_role": "anchor",
+    "density": "anchor",
     "items": ["基础设施", "平台能力", "流程机制", "治理闭环"],
     "reason": "内容表达层级递进，金字塔能突出基础与顶层目标的关系",
     "alternatives": ["layered_arch", "staircase"]
@@ -40,43 +27,17 @@ Required fields:
 | `slide` | Body-slide number, excluding cover and ending slide |
 | `message` | One-sentence slide takeaway |
 | `layout_archetype` | Chosen structure, e.g. `pyramid` |
-| `density` | Geometry band: `breathing`, `balanced`, or `dense` |
-| `rhythm_role` | Deck-level role such as `anchor`; this does not replace density |
+| `density` | `anchor`, `dense`, or `breathing` |
 | `items` | Ordered labels that drive the SVG component |
 | `reason` | Why this structure fits the content |
 | `alternatives` | 1-2 acceptable fallback layouts |
 
 ## Diversity Rules
 
-- Content semantics always take precedence over visual variety. Never choose a
-  pyramid, matrix, timeline, flywheel, funnel, or other diagram only to satisfy
-  a diversity target.
-- Three consecutive uses of one `layout_archetype` are an advisory review
-  signal, not a build error.
-- For decks with 8+ body slides, fewer than four distinct structures are an
-  advisory review signal, not a build error.
+- Do not use the same `layout_archetype` on three consecutive body slides.
+- For decks with 8+ body slides, use at least four distinct structural archetypes when the source content supports it.
 - Keep repeated layouts only when the repetition itself is meaningful, such as a deliberate section-by-section comparison.
 - Prefer structure changes over decorative changes. Changing colors/icons while keeping the same card grid does not count as real layout variety.
-
-The checker still fails when a slide omits `data-layout`, because the metadata
-must reflect the composition that was actually authored. It reports repetition
-and low variety as warnings so a release build cannot force unsuitable diagrams.
-
-## Neutral hand-authored patterns
-
-Use these when the content does not contain a genuine diagram relationship.
-They are valid `data-layout` values and must remain editable SVG text/shapes:
-
-| Pattern | Best fit |
-|---|---|
-| `editorial` | One conclusion with supporting prose or callouts |
-| `evidence_stack` | Screenshot or evidence with explanation and source boundary |
-| `file_tree` | Directory, package, or ownership hierarchy expressed as a tree |
-| `simple_list` | Ordered or unordered points without a structural claim |
-| `native_table` | Shared-column comparison better expressed as a table |
-
-Do not replace these neutral patterns with a built-in diagram solely because a
-renderer exists.
 
 ## Page-purpose patterns
 
@@ -104,65 +65,13 @@ same `data-layout` and planning contract.
 | Risk and response | `risk_response` | Pair every risk with owner, mitigation, and status |
 | Summary | `flywheel`, `pyramid`, or `summary_grid` | Recombine the deck's actual conclusions; do not add new claims |
 
-Optional built-in renderers currently cover `pyramid`, `waterfall`, `staircase`,
+Built-in renderers currently cover `pyramid`, `waterfall`, `staircase`,
 `layered_arch`, `matrix`, `timeline`, `funnel`, `flywheel`, `swimlane`, and
 `iceberg`. For other named patterns, hand-author the SVG and use the semantic
 pattern name in `data-layout`; add a reusable renderer only after the pattern
 recurs across multiple decks.
 
-## Schema-driven renderer contract
-
-Pass visual intent through `LayoutSpec`. Calls that omit all intent fields keep
-their legacy SVG bytes. Intent-aware calls accept:
-
-- `density`: `breathing`, `balanced`, or `dense`; each changes spacing, scale,
-  or placement geometry.
-- `variant`: one of the family-owned variants below.
-- `emphasis`: `single-focal`, `ranked`, or `distributed`.
-- `focal_index` or `focal_target`: required for `single-focal`; the matching
-  visible shape is tagged `data-focal="true"`.
-- `max_items` and `max_text_chars`: optional page-schema limits. They may make
-  a family limit stricter but cannot expand it.
-
-The renderer rejects content below the semantic minimum, above the family or
-declared node maximum, above the per-item limit, or above the declared/family
-text maximum. Even within those hard ceilings, intent-aware output also rejects
-labels whose wrapped lines cannot fit the actual component height at the strict
-24 px / 18 pt body floor. Legacy calls without visual intent retain their
-byte-stable 13 px compatibility floor, but they are not a valid strict
-production-authoring path. The renderer does not globally shrink type to hide
-an over-budget page. Intent-aware text also receives stable `body-*` or
-`caption-*` IDs so the SVG-to-DrawingML converter preserves typography roles
-for final PPTX font-floor readback.
-
-Density is not emphasis. The author must derive emphasis from `key_message`:
-`single-focal` is valid only when the conclusion names or clearly privileges
-the matching visible `focal_target`. Never select the second item, the largest
-card, or an `anchor` page by convention. For peer comparisons and complete
-cycles, prefer `distributed`; when color or fill is used, its semantic meaning
-must be evident from the title or an explicit label.
-
-| Archetype | Items | Max chars/item | Max text | Variants |
-|---|---:|---:|---:|---|
-| `pyramid` | 2-5 | 64 | 240 | `pyramid/default`, `pyramid/foundation` |
-| `waterfall` | 2-6 | 56 | 260 | `waterfall/default`, `waterfall/descending` |
-| `staircase` | 2-5 | 56 | 220 | `staircase/default`, `staircase/editorial` |
-| `layered_arch` | 2-6 | 72 | 320 | `layered_arch/default`, `layered_arch/platform` |
-| `matrix` | 2-4 | 80 | 240 | `matrix/default`, `matrix/comparison`, `matrix/spotlight`, `matrix/metric-callout` |
-| `timeline` | 2-6 | 80 | 360 | `timeline/default`, `timeline/editorial`, `timeline/phased` |
-| `funnel` | 2-5 | 56 | 240 | `funnel/default`, `funnel/qualified` |
-| `flywheel` | 3-6 | 48 | 240 | `flywheel/default`, `flywheel/hub-led` |
-| `swimlane` | 2-4 | 48 | 180 | `swimlane/default`, `swimlane/compact` |
-| `iceberg` | 2-4 | 64 | 220 | `iceberg/default`, `iceberg/deep-dive` |
-
-`comparison` is a semantic alias that normalizes to the existing `matrix`
-archetype with `matrix/comparison`; it never emits a new `data-layout` value.
-`matrix/metric-callout` is the catalogued metric-capable variant. Matrix cards
-remain equal width and height with fixed gaps; focal prominence uses fill,
-border, and font hierarchy only, never unequal card area.
-
-Run the checker after SVGs exist. Missing metadata fails; diversity advice
-prints `WARN` and exits successfully:
+Run the checker after SVGs exist:
 
 ```bash
 python3 "$PM/check_layout_diversity.py" "$PROJECT"
@@ -262,7 +171,7 @@ Avoid for:
 - more than four primary categories
 - content without two meaningful axes
 
-Supported item count: 2-4 quadrants/cards; use four when both axes are fully populated.
+Recommended item count: 4 quadrants.
 
 Default composition: 2×2 grid with one highlighted quadrant. Add axis labels manually when needed.
 
@@ -283,7 +192,7 @@ Avoid for:
 - unordered concepts
 - dense details per milestone
 
-Supported item count: 2-6.
+Recommended item count: 3-7.
 
 Default composition: horizontal line, numbered nodes, alternating labels to preserve breathing room.
 
@@ -303,7 +212,7 @@ Avoid for:
 - parallel ownership handoff
 - cases where every stage matters equally
 
-Supported item count: 2-5.
+Recommended item count: 3-5.
 
 Default composition: top-wide to bottom-narrow stacked trapezoids with the final stage visually emphasized.
 
@@ -363,7 +272,7 @@ Avoid for:
 - time sequencing
 - content with no hidden layer
 
-Supported item count: 2-4 (one surface item plus up to three hidden layers).
+Recommended item count: 3-5.
 
 Default composition: a labeled waterline, 1-2 items above the line, and the remaining items inside the lower iceberg mass.
 
@@ -374,7 +283,6 @@ SVG safety: use one explicit `<polygon>` silhouette plus a `<line>` waterline an
 The current generator supports ten archetypes. If content clearly needs another structure, hand-author the SVG and still set `data-layout`:
 
 - `hub_spoke` for core capability plus surrounding modules.
-- `comparison` is not a fallback archetype; use the built-in `matrix/comparison`
-  variant (or the `comparison` input alias) for before/after or option A/B.
+- `comparison` for before/after or option A/B.
 
 Add a deterministic renderer only after the pattern appears in multiple decks.

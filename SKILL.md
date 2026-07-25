@@ -1,268 +1,190 @@
 ---
 name: ghb-ppt-skill
-description: 使用内置 GHB 模板创建、构建、修复或验证企业演示文稿（.pptx）。默认由 ppt-master 负责逐页内容设计和 SVG 创作，GHB 负责品牌模板、可编辑 DrawingML、OOXML 合并、兼容性与交付验证。支持 Quick、Standard、Strict 三种工作流。
+description: 使用内置 GHB 模板创建、构建、修复或验证企业演示文稿（.pptx）：template-fill 保留封面，正文 SVG 转可编辑 DrawingML，OOXML 注入模板母版/背景，默认续接致谢页，并生成结构报告与逐页渲染。用于“用 GHB 模板做 PPT”“保留模板母版/首页格式”“生成 GHB 演示文稿”“给模板 PPT 配图”“验证或修复 GHB PPTX”等请求；支持纯离线默认路径及可选联网搜图/AI 生图。
 ---
 
 # GHB PPT
 
-交付“GHB 模板封面 + 逐页设计的可编辑正文 + 模板致谢页”。默认使用
-`Standard`；不要把普通项目自动升级为完整审计流程。
+用统一流水线交付“模板封面 + 可编辑正文 + 模板致谢页”的企业级
+PPTX。保留模板母版、主题和背景装饰，不要用整页截图或整页图片冒充
+可编辑正文。
 
-## 职责边界
+## 不可变约束
 
-### ppt-master：设计主流程
-
-- 理解来源、规划叙事和拆页；
-- 为每页选择内容驱动的构图；
-- 当前主代理逐页、顺序创作 SVG，并通过实时预览迭代；
-- 关键结论页、章节锚点页和用户点名的问题页必须专门设计；
-- 禁止用通用卡片函数或生成脚本批量决定整套正文构图。
-
-### GHB：模板与交付底座
-
-- 填充封面，保留品牌、母版、主题、页眉和致谢页；
-- 将 Office-safe SVG 转成可编辑 DrawingML；
-- 合并 OOXML，处理字体和目标渲染器兼容；
-- 执行结构、溢出、渲染、回读和交付检查。
-
-## 选择工作流
-
-| 模式 | 使用场景 | 作者维护的合同 | 硬门 |
-|---|---|---|---|
-| `quick` | 草稿、内部预览 | 来源 + SVG | 可构建、可打开、无明显越界、可渲染 |
-| `standard` | 默认正式演示 | `brief.json` + `deck_plan.json` | 确认、来源、可编辑、结构/溢出、渲染、人工逐页检查 |
-| `strict` | 外部发布、审计敏感 | 完整 legacy 合同与证据 | Standard 全部 + 完整视觉合同、warning 处置、强制视觉评审 |
-
-详细定义见 [references/workflow-modes.md](references/workflow-modes.md)。
-
-### 默认选择规则
-
-- 没有特别说明：`standard`。
-- 用户明确说草稿、快速预览：`quick`。
-- 用户明确要求审计、严格发布、完整证据：`strict`。
-- 模板已有成熟正文版式且只换文字：直接用 template-fill，不启动 SVG 流程。
-- 不需要 GHB 模板保真：改用自由演示文稿工作流。
-
-## 不可变交付约束
-
-- 用 `template_fill_pptx.py` 填充模板首页，用 `fix_cover_font.py` 规范封面字体。
-- 正文使用 Office-safe SVG，并转换为原生 DrawingML 文本和图形；禁止整页截图冒充正文。
-- 正式构建只从 `svg_final/` 删除预览白底；不得原地改写 `svg_output/`。
+- 用 `template_fill_pptx.py` 克隆并填充模板首页。
+- 用 `fix_cover_font.py` 规范封面字体。
+- 用 Office-safe SVG 生成正文，并转换为原生 DrawingML 文本和图形。
+- 删除正文 SVG 的预览白底，让模板母版背景透出。
 - 用 `merge_template_master.py` 注入模板母版、版式、主题和媒体。
-- 默认续接模板最后一页；只有用户要求时才使用 `--no-ending`。
-- 默认离线，不自动调用图片 API、AI 生图或付费服务。
-- 未知错误立即失败并保留现场；不得伪造视觉评分或确认凭证。
+- 默认续接模板最后一页；仅按用户要求使用 `--no-ending` 或
+  `--ending-slide N`。
+- 保持离线默认路径；不要默认调用图片 API、AI 生图或付费服务。
+- 对未知错误立即失败并保留现场；不要吞异常或伪造视觉评分。
 
-## Standard 主流程
+## 先判断路径
 
-```text
-来源 → 一次确认 → brief.json + deck_plan.json
-    → ppt-master 逐页设计与 SVG 预览
-    → GHB 模板/OOXML 构建
-    → 自动检查 → 渲染 → 人工逐页检查 → 交付
-```
+- 若模板已有成熟正文版式且只需替换文字，直接使用 template-fill；
+  不要启动完整 SVG/OOXML 流水线。
+- 若不需要 GHB 模板或模板保真，改用自由演示文稿工作流。
+- 若需要 GHB 封面/母版/致谢页且正文需结构化视觉表达，使用本流程。
+- 若更换模板，先读 [references/template-analysis.md](references/template-analysis.md)
+  并运行 `analyze-template`。
 
-### 1. 一次确认
+## 准备环境
 
-在创作正文前，用一组简短建议一次确认：
-
-1. 受众与用途；
-2. 页数或演讲时长；
-3. `instructional` / `briefing` / `narrative`；
-4. 逐页大纲和保留/压缩策略；
-5. 视觉风格；
-6. 图片和图标来源。
-
-用户确认后写 `brief.json`，不要让用户分别确认内容模型、艺术方向、视觉画像
-和布局合同。`deck_plan.json` 只记录故事、风格和逐页设计意图。字段以
-[references/workflow-modes.md](references/workflow-modes.md) 为准。
-
-### 可选内容档案（默认不启用）
-
-`deck_plan.json.style.content_profile` 仅在用户明确需要某种内容组织方法时设置。
-首个档案 `consulting-evidence-cn-v1` 用“结论先行、比较证据、业务含义”组织内容；
-选择后，在写 SVG 前读取
-[references/content-styles/consulting-evidence-cn-v1.md](references/content-styles/consulting-evidence-cn-v1.md)。
-
-- 它不替代 `visual_style`，不改变 GHB 模板、颜色、字体或封面；
-- 未设置时保持当前内容生成与投影行为；
-- 事实型页面的 `consulting_content` 必须能回溯到 `source_refs`，推断和建议必须显式标注。
-
-### 可选咨询研究型视觉档案（默认不启用）
-
-当用户明确要求“麦肯锡式 / 咨询研究报告式”的**视觉呈现**时，在
-`deck_plan.json.style.visual_profile` 写入 `consulting-research-cn-v1`，并在写 SVG 前读取
-[references/visual-styles/consulting-research-cn-v1.md](references/visual-styles/consulting-research-cn-v1.md)。
-
-- 该档案是附件可观察到的研究版式规律的转译，不复制 McKinsey 标志、名称、字体文件或版式资产；
-- 它与 `content_profile` 独立：可与 `consulting-evidence-cn-v1` 组合使用，也可单独选择；
-- 选中后，保留 GHB 正文页的左上 Logo、右上原生章节标题框和模板空白正文底版；咨询研究型文字以 `KaiTi` 为默认意图，右上框的可见右边线贴齐页面边界；构建时优先使用实际可用的 `KaiTi/STKaiti`，否则才落到已验证的衬线替代 `Songti SC/SimSun`，并写入 `reports/font-resolution-report.json`；需要**精确楷体交付**时，传入操作者本地、项目外的 `--consulting-font /path/Kaiti.ttf`，同时使用 `--embed-fonts`：正文、右上框、渲染器和最终 PPTX 都使用该文件声明的真实字体名，文件本身不会复制进项目；标题、证据图和来源只在页眉下方安全区生成，并用 `template-section-label` 写回右上原生框；
-- 未设置时，**不得**改变 GHB 默认颜色、页眉、字体或既有生成结果；未知档案在投影前失败。
-
-## 可选瑞士国际主义视觉档案（默认不启用）
-
-当用户明确要求"瑞士风 / 瑞士国际主义 / guizang 瑞士军刀式"的**视觉呈现**时，在
-`deck_plan.json.style.visual_profile` 写入 `swiss-international-cn-v1`，并在写 SVG 前读取
-[references/visual-styles/swiss-international-cn-v1.md](references/visual-styles/swiss-international-cn-v1.md)。
-
-- 该档案复刻 guizang-ppt-skill Style B：16 列严格网格、4 套高饱和锚点色（默认克莱因蓝 IKB `#002FA7`）、字重阶梯"越大越细"（巨号 200wt / 正文 400-500wt）、22 种命名版式（S01-S22）、禁止阴影/渐变/圆角/居中大标题/衬线体；
-- 锚点色通过 `style.anchor_theme` 选择：`ikb`(默认) / `lemon-yellow` / `lemon-green` / `safety-orange`；
-- 字体族为 `Inter, Noto Sans SC`（无衬线），无需额外字体开关或 `--consulting-font`；
-- 它与 `content_profile` 独立：可与 `consulting-evidence-cn-v1` 组合使用，也可单独选择；
-- 选中后，保留 GHB 正文页的左上 Logo、右上原生章节标题框和模板空白正文底版，只在原生页眉下方作图，并用 `template-section-label` 写回右上原生框；
-- 未设置时，**不得**改变 GHB 默认颜色、页眉、字体或既有生成结果；未知档案在投影前失败。
-
-## 可选学术技术蓝图视觉档案（默认不启用）
-
-当用户明确要求"学术技术蓝图风 / 技术分享 / 论文解读 / 架构总览 / tech blueprint"的**视觉呈现**时，在
-`deck_plan.json.style.visual_profile` 写入 `academic-tech-blueprint-cn-v1`，并在写 SVG 前读取
-[references/visual-styles/academic-tech-blueprint-cn-v1.md](references/visual-styles/academic-tech-blueprint-cn-v1.md)。
-
-- 白底正文面板 + 深海军蓝/技术蓝强调色，面向 AI/ML 论文、系统架构、技术方案等内容；
-- 强调色通过 `style.anchor_theme` 选择：`deep-navy`(默认) / `electric-blue`；
-- 标题粗体（600–700wt），正文 Regular（400wt），代码使用 `JetBrains Mono` 等宽字体；
-- 15 种命名版式（T01–T15），面向图表、代码、公式、对比表等技术内容结构；
-- 图表使用正交路由、accent 边框节点、发丝线连接，禁止 3D/阴影/渐变/圆角；
-- 它与 `content_profile` 独立：可与 `consulting-evidence-cn-v1` 组合使用，也可单独选择；
-- 选中后，保留 GHB 正文页的左上 Logo、右上原生章节标题框和模板空白正文底版，只在原生页眉下方作图，并用 `template-section-label` 写回右上原生框；
-- 未设置时，**不得**改变 GHB 默认颜色、页眉、字体或既有生成结果；未知档案在投影前失败。
-
-### 2. 建立项目与投影兼容合同
+从 Skill 根目录运行：
 
 ```bash
-python3 scripts/ghb_ppt.py init \
-  --project projects/<name> \
-  --workflow-mode standard
-
-python3 scripts/ghb_ppt.py plan \
-  --project projects/<name> \
-  --workflow-mode standard
+python3 -m pip install -r requirements.txt
+python3 scripts/ghb_ppt.py doctor
 ```
 
-`plan` 从 `brief.json + deck_plan.json` 确定性投影旧转换器需要的兼容文件。
-这些文件是内部实现，不再要求用户逐份编写。旧项目没有简化合同文件时仍按
-原合同兼容构建，不会被自动覆盖。
+`doctor` 检查 Python、依赖、模板、目录权限、字体和渲染器。缺少
+LibreOffice 时仍可构建和结构验证，但必须记录“未进行最终渲染”。缺少
+Microsoft YaHei 时，不得声称中文视觉效果已经通过。
 
-### 3. 逐页设计正文
+## 建立项目
 
-创作前读取 ppt-master 的 Executor、共享 SVG 标准以及选定的模式/风格参考。
-每页顺序完成：读当前计划 → 选择构图 → 编写 SVG → 预览 → 修订。
+```bash
+python3 scripts/ghb_ppt.py init --project projects/<name>
+python3 scripts/ghb_ppt.py analyze-template \
+  --project projects/<name> \
+  --template templates/GHB_PPT_模板.pptx
+```
 
-- 画布保持 `viewBox="0 0 1280 720"`。
-- 必须保留一个可安全删除的 `<g id="bg">` 预览背景。
-- `id="template-section-label"` 只用于迁入模板原生章节框的页眉标签。
-- 使用模板分析产物定义的安全区；默认建议内容安全区为
-  `x=64..1216, y=170..680`，不是固定正文矩形。
-- 允许全宽大图、非对称分栏、大数字、时间轴、中心图、满版流程和留白页。
-- 连续三页不得机械重复同一构图；每 3–5 页应有一次节奏变化。
-- 禁止为了凑版式数量强套内置结构图；内容语义优先于形式配额。
-- 卡片超过四个时优先重构信息，不要靠缩小文字塞入。
-- 流程必须用位置和连接关系表达，不能只是并排文本框。
+按 [references/authoring-workflow.md](references/authoring-workflow.md) 准备
+封面计划、源内容、设计规范、`spec_lock.md`、`layout_plan.json`、正文
+SVG 和备注。
 
-Standard 中，详细 `data-*` 语义标记和角色字号合同作为 QA 建议；Strict
-才将完整语义与 `page_schema` 作为硬门。来源、可编辑性、溢出和渲染始终
-是硬门。模型视觉评审在 Standard 中是可选增强，人工逐页检查仍为必需。
+### 内容确认闸门
 
-### 4. 构建
+真实用户项目在写 `spec_lock.md`、生成 SVG 或取图前，必须一次性确认：
+
+1. 目标受众；
+2. 页数范围；
+3. `instructional` / `briefing` / `narrative` 模式；
+4. 逐页大纲与节奏；
+5. 展开、删减和合并策略；
+6. 配图来源与图标选择。
+
+每项给出具体选项、推荐及修改方法。等待明确确认。仓库测试和 CI 使用
+固定 fixture 配置，不等待用户输入。
+
+确认后立即按 [references/project-contract.md](references/project-contract.md)
+写入 `confirmation.json`。真实项目必须记录 `confirmation_source: user`；
+测试只能使用 `fixture`。不得在未获得用户明确确认时伪造确认凭证。
+`check-project`、`check-svg`、`build-content` 和 `build` 都会强制校验该凭证，
+没有生产绕过参数。
+
+## 规划并编写正文
+
+先把来源中的核心论点、证据、不可删减项和来源引用写入
+`content_model.json`，再为每页写结论式标题，并在 `layout_plan.json` 中声明用途、关键信息、
+密度、节奏、结构、可编辑对象、素材需求、来源和备注。先读：
+
+- [references/svg-layout-catalog.md](references/svg-layout-catalog.md)：页面结构
+  与多样性；
+- [references/visual-quality-rules.md](references/visual-quality-rules.md)：SVG、
+  图片、图标、碰撞、乱码和内容负载硬规则；
+- [references/svg-image-embedding.md](references/svg-image-embedding.md)：仅在使用
+  图片或图标时读取。
+
+每个正文 SVG 必须：
+
+- 使用 `viewBox="0 0 1280 720"`；
+- 包含一个可安全删除的 `<g id="bg">` 预览白底；
+- 在主内容组写 `data-layout="<layout_archetype>"`；
+- 保留标题、正文、卡片、表格、流程和架构为文本/形状；
+- 使用 `#AB1F29` 主色、`#44546A` 辅色和 GHB 字体规范；
+- 给自由摆放内容提供质量检查所需的边界/角色元数据。
+
+不要用同一种卡片网格伪装版式多样性。长文本依次采用重写、换布局、
+拆页、调间距和小幅字号调整；禁止全局缩成不可读小字。
+
+## 构建
+
+推荐直接运行完整流水线：
 
 ```bash
 python3 scripts/ghb_ppt.py build \
   --project projects/<name> \
-  --workflow-mode standard \
   --template templates/GHB_PPT_模板.pptx \
   --cover-plan projects/<name>/analysis/cover_fill_plan.json \
   --output projects/<name>/exports/final.pptx \
-  --quality-policy release \
-  --target-renderer libreoffice \
-  --embed-fonts \
+  --keep-intermediate \
   --repair-attempts 1
 ```
 
-`--no-render` 只能用于草稿排错，不能据此声称视觉检查完成。
+`build` 依次执行封面、authored SVG 门、正式白底移除、SVG finalized 门、
+可编辑正文导出、碰撞安全 OOXML 合并、预渲染验证、可用时的
+LibreOffice 渲染和最终报告。修复重试仅限 `0..3` 次确定性操作。
 
-咨询研究型档案需要精确楷体时，保留上述命令中的 `--embed-fonts`，并追加：
-
-```bash
-  --consulting-font ~/Downloads/Kaiti.ttf
-```
-
-`--consulting-font` 仅适用于 `consulting-research-cn-v1`，并只读取操作者提供的项目外字体文件；
-它不会改变默认 GHB 项目，也不会把字体源文件纳入仓库或 Skill 包。
-
-### 5. 视觉验收
-
-至少执行一个“发现问题 → 修复 → 重新渲染”的循环：
-
-1. 检查 `reports/svg-authored.json` 和最终质量报告；
-2. 查看 `render/contact-sheet.png`；
-3. 逐页查看 PNG，重点检查越界、裁切、间距、对齐、标题换行、页脚碰撞、
-   卡片内边距、流程连接和跨页节奏；
-4. 与上一版或指定基准 contact sheet 并排比较；
-5. 修复后重新构建并复查受影响页面。
-
-结构 `0 errors` 不等于审美通过。最终交付必须明确人工检查范围和渲染器。
-
-## Quick
-
-```bash
-python3 scripts/ghb_ppt.py build \
-  --project projects/<name> \
-  --workflow-mode quick \
-  --quality-policy draft
-```
-
-Quick 不需要用户确认和完整规划合同，但仍必须提供 `sources/source.md` 和
-逐页创作的 SVG。Quick 不是发布模式。
-
-## Strict
-
-Strict 继续使用：
-
-- `confirmation.json`
-- `content_model.json`
-- `art_direction.json`
-- `visual_profile.json`
-- `layout_plan.json` + 每页 `page_schema`
-- `spec_lock.md`
-- `design_spec.md`
-- `analysis/cover_fill_plan.json`
-- 完整语义标记、evidence manifest、warning waiver 和新鲜度绑定
-
-严格发布必须显式运行且通过视觉评审：
-
-```bash
-python3 scripts/ghb_ppt.py build \
-  --project projects/<name> \
-  --workflow-mode strict \
-  --quality-policy release \
-  --review --require-review
-```
-
-`visual-review: skipped / unavailable / limited / needs-revision / error` 均不能
-作为 Strict release 交付。完整旧合同规则见
-[references/authoring-workflow.md](references/authoring-workflow.md) 和
-[references/contracts.md](references/contracts.md)。
-
-Strict 的交付证据包括 `reports/visual-review.json`、
-`.ghb/evidence-manifest.json`，确需接受的模板异常必须通过
-`--warning-waivers` 显式处置。中文正文首选 `Source Han Sans SC`，跨机器
-交付应使用 `--embed-fonts` 或在目标环境重新验证。
-
-## 常用命令
+需要排查或单步执行时使用：
 
 | 命令 | 作用 |
 |---|---|
-| `doctor` | 检查依赖、字体、模板、渲染器和本机 Skill 漂移 |
-| `init` | 按模式创建项目 |
-| `plan` | Standard 投影兼容合同；Strict 生成规划草稿 |
-| `analyze-template` | 生成模板分析与 `template_profile.json` |
-| `check-project` | 按工作流模式检查作者合同 |
-| `check-svg` | 按模式运行 SVG 门禁 |
-| `build` | 构建、合并、验证、渲染和报告 |
-| `render` | 生成 PDF、逐页 PNG 和 contact sheet |
-| `review` | 显式视觉评审；Strict release 必需 |
+| `doctor` | 检查依赖、字体、模板、渲染器和权限 |
+| `init` | 创建规范项目目录 |
+| `analyze-template` | 分析模板槽位和版式 |
+| `build-cover` | template-fill 封面并修复字体 |
+| `check-svg` | 运行 authored SVG 综合门 |
+| `check-project` | 强制校验六项确认、内容模型、版式语义和必需文件 |
+| `build-content` | 移除白底、finalize 并导出正文 PPTX |
+| `merge` | 合并封面、正文、母版和可选致谢页 |
+| `validate` | 输出最终结构/内容/可编辑性检查 |
+| `render` | 输出 PDF、逐页 PNG 和 contact sheet |
+| `report` | 生成 JSON/Markdown 质量报告 |
+| `build` | 执行完整流程并写检查点 |
+
+用 `--dry-run` 查看计划；用 `--no-render` 明确跳过渲染；不要以
+`--no-render` 的结果声称视觉验证通过。
+
+## 验收与修复
+
+打开以下证据：
+
+- `reports/svg-authored.json`
+- `reports/svg-finalized.json`
+- `reports/ppt-readback.md`
+- `reports/quality-report.json`
+- `reports/quality-report.md`
+- `render/contact-sheet.png` 和逐页 PNG（渲染器可用时）
+- `.ghb/runs/<run>/run.json` 与 `.ghb/state.json`
+
+按 [references/quality-and-recovery.md](references/quality-and-recovery.md)
+逐页检查。至少确认：页数/角色正确、母版链完整、无悬空关系、无白底、
+无整页图片、计划文字和备注存在、正文对象不越界、没有明显遮挡/乱码/
+占位符、页面结构与 `layout_plan.json` 一致。
+
+若合并异常，读 [references/ooxml-merge.md](references/ooxml-merge.md)。
+修复后必须重新构建、验证、渲染并复核受影响页面。保留失败 run，不要
+覆盖原始证据。
+
+## 可选配图
+
+默认使用无图或内置图标。只有用户确认后再选择：
+
+- 源材料提取或用户自备：读
+  [references/svg-image-embedding.md](references/svg-image-embedding.md)；
+- 联网搜图：读 [references/image-searcher.md](references/image-searcher.md)，
+  按 license tier 记录来源并在需要时内联署名；
+- AI 生图：读 [references/image-generator.md](references/image-generator.md)，
+  使用用户授权的后端和密钥。
+
+不要删除联网搜图、AI 生图、图标和版权能力；也不要让它们成为离线
+构建的必需条件。
+
+## 完成交付
+
+交付最终 PPTX、源/最终 SVG、中间 PPTX、运行日志、状态文件、JSON 与
+Markdown 报告、逐页渲染和 contact sheet。明确列出渲染器、字体替换、
+备注支持和人工复核限制。
+
+只有在所有可用硬门通过、每页已检查且已知限制被准确记录后，才宣告
+完成。中断后从 `.ghb/state.json` 的最后有效检查点恢复。
 
 ## 维护边界
 
-优先在顶层 `scripts/` 添加 GHB 适配。修改 `scripts/ppt_master/` 前必须读
-[references/vendor-sync-policy.md](references/vendor-sync-policy.md)，保持改动窄小并添加回归测试。
+优先在顶层 `scripts/` 添加 GHB 适配。修改 `scripts/ppt_master/` 前先读
+[references/vendor-sync-policy.md](references/vendor-sync-policy.md)，保持改动
+窄小、注释明确并添加回归测试。
