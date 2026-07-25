@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.ppt_master.svg_layouts import LayoutSpec, render_layout  # noqa: E402
-from scripts.validate_project_contract import confirmation_digest  # noqa: E402
+from scripts.validate_project_contract import confirmation_digest, default_visual_profile  # noqa: E402
 
 
 SCENARIOS = Path(__file__).with_name("scenarios.json")
@@ -70,6 +70,39 @@ def xml_text(value: str) -> str:
     )
 
 
+def page_schema(slide: dict[str, object], slide_id: str, items: list[str]) -> dict[str, object]:
+    legacy = str(slide["density"])
+    density = {"anchor": "balanced", "dense": "dense", "breathing": "breathing"}[legacy]
+    rhythm_role = {"anchor": "anchor", "dense": "continuity", "breathing": "transition"}[legacy]
+    layout = str(slide["layout_type"])
+    purpose = {
+        "layered_arch": "architecture",
+        "timeline": "timeline",
+        "matrix": "comparison",
+        "comparison": "comparison",
+        "waterfall": "process",
+        "swimlane": "process",
+        "flywheel": "process",
+        "funnel": "process",
+        "metric": "metrics",
+    }.get(layout, "summary")
+    emphasis = "single-focal" if legacy == "anchor" else "distributed" if legacy == "dense" else "ranked"
+    variant_family = "comparison" if layout == "matrix" else layout
+    result: dict[str, object] = {
+        "schema": "ghb.page-schema.v1",
+        "slide_id": slide_id,
+        "page_purpose": purpose,
+        "layout_variant": f"{variant_family}/default",
+        "density": density,
+        "rhythm_role": rhythm_role,
+        "emphasis": emphasis,
+        "budgets": {"max_text_chars": min(240, 100 + sum(map(len, items))), "max_nodes": len(items)},
+    }
+    if emphasis == "single-focal":
+        result["focal_target"] = "primary-structure"
+    return result
+
+
 def write_project(case_dir: Path, scenario: dict[str, object], slides: list[dict[str, object]]) -> None:
     for name in ("sources", "analysis", "svg_output", "svg_final", "notes", "exports"):
         (case_dir / name).mkdir(parents=True, exist_ok=True)
@@ -112,6 +145,7 @@ def write_project(case_dir: Path, scenario: dict[str, object], slides: list[dict
                 "reason": f"{slide['visual_encoding']} 与本页信息关系匹配",
                 "alternatives": ["timeline", "layered_arch"],
                 "claim_ids": [claim_id],
+                "page_schema": page_schema(slide, f"body-{index:02d}", items),
             }
         layout_type = str(slide["layout_type"])
         if layout_type == "timeline":
@@ -131,6 +165,32 @@ def write_project(case_dir: Path, scenario: dict[str, object], slides: list[dict
     (case_dir / "sources" / "source.md").write_text("\n".join(source_lines), encoding="utf-8")
     (case_dir / "layout_plan.json").write_text(
         json.dumps(plan, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (case_dir / "visual_profile.json").write_text(
+        json.dumps(default_visual_profile(), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    layout_variants = sorted({str(slide["layout_type"]) for slide in slides} | {"editorial"})
+    (case_dir / "art_direction.json").write_text(
+        json.dumps(
+            {
+                "schema": "ghb.art-direction.v1",
+                "design_mode": "instructional",
+                "visual_thesis": "Use editable GHB-native structures to make each fixture claim scannable.",
+                "narrative_arc": ["frame", "explain", "close"],
+                "page_families": ["editorial", "evidence", "process"],
+                "surface_strategy": {
+                    "variants": layout_variants,
+                    "max_same_variant_streak": 3,
+                },
+                "focal_strategy": {"max_distributed_streak": 3},
+                "anchor_slide_ids": ["body-01"],
+                "imagery": {"strategy": "none", "max_images_per_page": 0},
+            },
+            ensure_ascii=False,
+            indent=2,
+        ) + "\n",
         encoding="utf-8",
     )
     (case_dir / "design_spec.md").write_text(
@@ -177,9 +237,27 @@ def write_project(case_dir: Path, scenario: dict[str, object], slides: list[dict
 def write_svg(path: Path, index: int, total: int, slide: dict[str, object]) -> None:
     title = xml_text(str(slide["key_message"]))
     items = [str(item) for item in slide["items"]]
-    content_xml = render_layout(
-        LayoutSpec(str(slide["layout_type"]), items, x=100, y=240, width=1080, height=390)
-    )
+    if "density" in slide:
+        schema = page_schema(slide, f"body-{index:02d}", items)
+        emphasis = str(schema["emphasis"])
+        layout_spec = LayoutSpec(
+                str(slide["layout_type"]),
+                items,
+                x=100,
+                y=240,
+                width=1080,
+                height=390,
+                density=str(schema["density"]),
+                variant=str(schema["layout_variant"]).replace("comparison/", "matrix/"),
+                emphasis=emphasis,
+                focal_index=0 if emphasis == "single-focal" else None,
+        )
+    else:
+        # Preserve the pre-contract fixture seam used by byte-stability tests.
+        layout_spec = LayoutSpec(
+            str(slide["layout_type"]), items, x=100, y=240, width=1080, height=390
+        )
+    content_xml = render_layout(layout_spec)
     if slide.get("use_icon"):
         content_xml += (
             '<use id="fixture-icon" data-icon="tabler-outline/target" '
@@ -194,14 +272,14 @@ def write_svg(path: Path, index: int, total: int, slide: dict[str, object]) -> N
         second_title = xml_text(raw_title[split_at + 1 :].strip())
         header_text = (
             f'<text x="108" y="148" font-size="22" font-weight="bold" '
-            f'font-family="Arial Black, Microsoft YaHei, Arial, sans-serif" fill="#2B2B2B">{first_title}</text>'
+            f'font-family="Arial Black, Source Han Sans SC, Microsoft YaHei, Arial, sans-serif" fill="#2B2B2B">{first_title}</text>'
             f'<text x="108" y="180" font-size="22" font-weight="bold" '
-            f'font-family="Arial Black, Microsoft YaHei, Arial, sans-serif" fill="#2B2B2B">{second_title}</text>'
+            f'font-family="Arial Black, Source Han Sans SC, Microsoft YaHei, Arial, sans-serif" fill="#2B2B2B">{second_title}</text>'
         )
     else:
         header_text = (
             f'<text x="108" y="162" font-size="30" font-weight="bold" '
-            f'font-family="Arial Black, Microsoft YaHei, Arial, sans-serif" fill="#2B2B2B">{title}</text>'
+            f'font-family="Arial Black, Source Han Sans SC, Microsoft YaHei, Arial, sans-serif" fill="#2B2B2B">{title}</text>'
         )
     path.write_text(
         f'''<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
@@ -209,7 +287,7 @@ def write_svg(path: Path, index: int, total: int, slide: dict[str, object]) -> N
   <g id="bg-surface"><rect x="56" y="96" width="1168" height="608" rx="12" fill="#FFFFFF" fill-opacity="0.92" stroke="#E0E0E0"/></g>
   <g id="header"><rect x="88" y="132" width="6" height="40" fill="#AB1F29"/>{header_text}</g>
   {content_xml}
-  <g id="footer"><text x="1192" y="696" text-anchor="end" font-size="13" font-family="Microsoft YaHei, Arial, sans-serif" fill="#999999">{index:02d} / {total:02d}</text></g>
+  <g id="footer"><text x="1192" y="696" text-anchor="end" font-size="13" font-family="Source Han Sans SC, Microsoft YaHei, Arial, sans-serif" fill="#999999">{index:02d} / {total:02d}</text></g>
 </svg>\n''',
         encoding="utf-8",
     )
@@ -408,6 +486,7 @@ def build_case_unified(
         "--cover-plan", str(plan),
         "--output", str(case_dir / "exports" / "final.pptx"),
         "--render-dpi", "96",
+        "--quality-policy", "draft",
         *(["--no-render"] if no_render else []),
         *merge_args,
     ]

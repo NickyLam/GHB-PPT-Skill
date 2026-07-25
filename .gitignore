@@ -6,6 +6,15 @@ mattpocock-skills-ppt.md
 # 根目录冗余模板副本（canonical 在 templates/）
 /GHB_PPT_模板.pptx
 
+# 第三方 vendor 图标（体积大，应离线获取或 submodule）
+templates/icons/
+
+# 内部开发文档（非 SKILL 运行时内容）
+docs/
+
+# 示例项目的构建状态/运行日志
+examples/**/.ghb/
+
 # Python
 __pycache__/
 *.py[cod]
