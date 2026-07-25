@@ -22,7 +22,7 @@ from typing import Any
 WORKFLOW_MODES = ("quick", "standard", "strict")
 GENERATED_ORIGIN = "standard-projection"
 CONTENT_PROFILES = frozenset({"consulting-evidence-cn-v1"})
-VISUAL_PROFILES = frozenset({"consulting-research-cn-v1"})
+VISUAL_PROFILES = frozenset({"consulting-research-cn-v1", "swiss-international-cn-v1", "academic-tech-blueprint-cn-v1"})
 CONSULTING_CLAIM_TYPES = frozenset({"fact", "inference", "recommendation"})
 CONSULTING_SO_WHAT_TYPES = frozenset({"inference", "recommendation"})
 
@@ -299,7 +299,15 @@ def _projection_paths(project: Path) -> tuple[Path, ...]:
     )
 
 
-def _projected_spec_lock(brief: dict[str, Any], visual_profile: str | None) -> str:
+SWISS_ANCHOR_THEMES: dict[str, str] = {
+    "ikb": "#002FA7",
+    "lemon-yellow": "#FFD500",
+    "lemon-green": "#C5E803",
+    "safety-orange": "#FF6B35",
+}
+
+
+def _projected_spec_lock(brief: dict[str, Any], visual_profile: str | None, *, anchor_theme: str = "ikb") -> str:
     """Create the execution lock for a compact Standard contract.
 
     The legacy, GHB-profile lock remains untouched unless the author has
@@ -307,6 +315,70 @@ def _projected_spec_lock(brief: dict[str, Any], visual_profile: str | None) -> s
     the parseable PPT Master lock format so authored SVG colors and font stacks
     can be checked rather than merely described in prose.
     """
+    if visual_profile == "swiss-international-cn-v1":
+        anchor_color = SWISS_ANCHOR_THEMES.get(anchor_theme, SWISS_ANCHOR_THEMES["ikb"])
+        return f"""# origin: standard-projection
+## canvas
+- viewBox: 0 0 1280 720
+- format: PPT 16:9
+
+## mode
+- mode: {brief['mode']}
+
+## visual_style
+- visual_style: custom
+- visual_style_behavior: guizang Style B Swiss International Typographic treatment inside the GHB body field; preserve the native GHB header while using a strict 16-column grid, right-angle color blocks, 1px hairlines, weight-inverted typographic hierarchy (bigger=lighter), and generous whitespace; layouts must be S01-S22 only
+
+## visual_profile
+- name: swiss-international-cn-v1
+- anchor_theme: {anchor_theme}
+- body_master_behavior: preserve the GHB logo, native right section-title frame, and template body panel; author only beneath the native header, never with a full-canvas overlay
+
+## colors
+- paper: #F8F8F8
+- ink: #0a0a0b
+- text_secondary: #666666
+- hairline: #E0E0E0
+- anchor: {anchor_color}
+
+## typography
+- font_family: 'Inter', 'Helvetica', 'Arial', sans-serif
+- cjk_family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif
+- mono_family: 'JetBrains Mono', 'SF Mono', monospace
+- weight_ladder: bigger=lighter (>=96px:200, 48-95:200-300, 28-47:300-400, 20-27:400-500, 14-19:500-600)
+- title: 40 (weight 300)
+- body: 22 (weight 400-500)
+- label: 18 (weight 500)
+- source: 15 (weight 500)
+- footer: 14 (weight 500)
+- metric: 96 (weight 200)
+
+## grid
+- columns: 16
+- column_span: x=96..1192 (1096 px content width)
+- gutter: 16 px between columns
+- alignment: flush-left titles and content baselines; no centered headings
+
+## layouts
+- allowed: S01-S22 only (22 named Swiss layouts)
+- diversity: 7-8 page deck must use at least 6 different layout IDs
+- repetition: no 3 consecutive pages with the same layout ID
+
+## template_header
+- preserve: GHB logo at upper left and native section-title frame at upper right
+- section_label: required id='template-section-label'; short chapter name only; reserve x=930..1224, y=96..176
+- section_frame: use the default sans-serif; no serif or per-page overrides
+
+## safe_area
+- body_surface: x=56..1224, y=96..704; white panel only, never a full-canvas overlay
+- title: x=96..1192, y=176..236; flush-left
+- content: x=96..1192, y=260..600; grid-aligned, flush-left
+- source_footer: x=96..1192, y=620..668; flush-left source, right page number
+
+## forbidden
+- full-canvas white overlays, any foreground that covers the native header, custom top meta headers, rounded corners, gradients, shadows, serif fonts, decorative icons, centered headings, bold weight on large text (>=48px), inventing layouts beyond S01-S22, and more than one anchor color per deck
+"""
+
     if visual_profile != "consulting-research-cn-v1":
         return (
             "# origin: standard-projection\ncanvas: 1280x720\n"
@@ -545,7 +617,14 @@ def materialize_standard_contract(project: Path) -> list[Path]:
         )
     )
     if lock_is_projection:
-        spec_lock.write_text(_projected_spec_lock(brief, visual_profile), encoding="utf-8")
+        anchor_theme = "ikb"
+        style = plan.get("style") if isinstance(plan.get("style"), dict) else {}
+        if isinstance(style.get("anchor_theme"), str) and style["anchor_theme"]:
+            anchor_theme = style["anchor_theme"]
+        spec_lock.write_text(
+            _projected_spec_lock(brief, visual_profile, anchor_theme=anchor_theme),
+            encoding="utf-8",
+        )
         written.append(spec_lock)
     return written
 

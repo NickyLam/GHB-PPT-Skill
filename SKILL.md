@@ -99,6 +99,34 @@ description: 使用内置 GHB 模板创建、构建、修复或验证企业演�
 - 选中后，保留 GHB 正文页的左上 Logo、右上原生章节标题框和模板空白正文底版；咨询研究型文字以 `KaiTi` 为默认意图，右上框的可见右边线贴齐页面边界；构建时优先使用实际可用的 `KaiTi/STKaiti`，否则才落到已验证的衬线替代 `Songti SC/SimSun`，并写入 `reports/font-resolution-report.json`；需要**精确楷体交付**时，传入操作者本地、项目外的 `--consulting-font /path/Kaiti.ttf`，同时使用 `--embed-fonts`：正文、右上框、渲染器和最终 PPTX 都使用该文件声明的真实字体名，文件本身不会复制进项目；标题、证据图和来源只在页眉下方安全区生成，并用 `template-section-label` 写回右上原生框；
 - 未设置时，**不得**改变 GHB 默认颜色、页眉、字体或既有生成结果；未知档案在投影前失败。
 
+## 可选瑞士国际主义视觉档案（默认不启用）
+
+当用户明确要求"瑞士风 / 瑞士国际主义 / guizang 瑞士军刀式"的**视觉呈现**时，在
+`deck_plan.json.style.visual_profile` 写入 `swiss-international-cn-v1`，并在写 SVG 前读取
+[references/visual-styles/swiss-international-cn-v1.md](references/visual-styles/swiss-international-cn-v1.md)。
+
+- 该档案复刻 guizang-ppt-skill Style B：16 列严格网格、4 套高饱和锚点色（默认克莱因蓝 IKB `#002FA7`）、字重阶梯"越大越细"（巨号 200wt / 正文 400-500wt）、22 种命名版式（S01-S22）、禁止阴影/渐变/圆角/居中大标题/衬线体；
+- 锚点色通过 `style.anchor_theme` 选择：`ikb`(默认) / `lemon-yellow` / `lemon-green` / `safety-orange`；
+- 字体族为 `Inter, Noto Sans SC`（无衬线），无需额外字体开关或 `--consulting-font`；
+- 它与 `content_profile` 独立：可与 `consulting-evidence-cn-v1` 组合使用，也可单独选择；
+- 选中后，保留 GHB 正文页的左上 Logo、右上原生章节标题框和模板空白正文底版，只在原生页眉下方作图，并用 `template-section-label` 写回右上原生框；
+- 未设置时，**不得**改变 GHB 默认颜色、页眉、字体或既有生成结果；未知档案在投影前失败。
+
+## 可选学术技术蓝图视觉档案（默认不启用）
+
+当用户明确要求"学术技术蓝图风 / 技术分享 / 论文解读 / 架构总览 / tech blueprint"的**视觉呈现**时，在
+`deck_plan.json.style.visual_profile` 写入 `academic-tech-blueprint-cn-v1`，并在写 SVG 前读取
+[references/visual-styles/academic-tech-blueprint-cn-v1.md](references/visual-styles/academic-tech-blueprint-cn-v1.md)。
+
+- 白底正文面板 + 深海军蓝/技术蓝强调色，面向 AI/ML 论文、系统架构、技术方案等内容；
+- 强调色通过 `style.anchor_theme` 选择：`deep-navy`(默认) / `electric-blue`；
+- 标题粗体（600–700wt），正文 Regular（400wt），代码使用 `JetBrains Mono` 等宽字体；
+- 15 种命名版式（T01–T15），面向图表、代码、公式、对比表等技术内容结构；
+- 图表使用正交路由、accent 边框节点、发丝线连接，禁止 3D/阴影/渐变/圆角；
+- 它与 `content_profile` 独立：可与 `consulting-evidence-cn-v1` 组合使用，也可单独选择；
+- 选中后，保留 GHB 正文页的左上 Logo、右上原生章节标题框和模板空白正文底版，只在原生页眉下方作图，并用 `template-section-label` 写回右上原生框；
+- 未设置时，**不得**改变 GHB 默认颜色、页眉、字体或既有生成结果；未知档案在投影前失败。
+
 ### 2. 建立项目与投影兼容合同
 
 ```bash
