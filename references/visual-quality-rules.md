@@ -15,7 +15,7 @@
 - 始终使用带库前缀的名字，如 `tabler-outline/target`；禁止无前缀 `target`。
 - 图标框必须为正方形。常规要点图标用 24–64 px；超过 128 px 时改用插图或结构图。
 - 同一页使用同一通用图标库和相同线宽。品牌 Logo 才使用 `simple-icons`。
-- 每个 `<use data-icon>` 必须在 `templates/icons/<library>/` 找到对应 SVG；`finalize_svg.py` 后不得残留未解析 `<use data-icon>`。
+- 每个 `<use data-icon>` 必须在 `templates/icons/<library>/` 找到对应 SVG；`finalize_svg.py` 后不得残留未解析 `<use data-icon>`。注意：`templates/icons/` 是可选离线图标库（被 gitignore，默认未安装）；未安装时不要使用 `<use data-icon>`。
 - 图标只承担导航、分类或强调，不用图标代替核心信息结构。
 
 ## 3. 碰撞契约

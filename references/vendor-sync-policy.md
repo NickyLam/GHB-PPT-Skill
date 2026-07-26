@@ -2,7 +2,9 @@
 
 `scripts/ppt_master/` and `templates/icons/` are vendored to keep the default
 GHB build offline and self-contained. They are not an automatically tracking
-dependency.
+dependency. Note that `templates/icons/` is gitignored for size and therefore
+optional: obtain it offline from upstream when icon gating is needed; without
+it, `<use data-icon>` references cannot resolve.
 
 ## Boundary
 

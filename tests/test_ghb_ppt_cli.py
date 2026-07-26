@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -353,6 +354,7 @@ class GhbPptCliTest(unittest.TestCase):
                 mock.patch("scripts.ghb_ppt.build_cover"),
                 mock.patch("scripts.ghb_ppt.build_content"),
                 mock.patch("scripts.ghb_ppt.merge_deck"),
+                mock.patch("scripts.ghb_ppt.shutil.which", return_value="/fake/soffice"),
                 mock.patch("scripts.ghb_ppt.render_deck", side_effect=lambda *a, **k: events.append("render") or project / "render"),
                 mock.patch("scripts.ghb_ppt.run_optional_review", side_effect=lambda *a, **k: (events.append("review") or review_report, {"status": "configured"})),
                 mock.patch("scripts.ghb_ppt.validate_deck", side_effect=lambda *a, **k: events.append("pre-report" if len([x for x in events if "report" in x]) == 0 and "render" not in events else "final-report") or (project / "a", project / "b")),
@@ -365,6 +367,32 @@ class GhbPptCliTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertLess(events.index("render"), events.index("review"))
             self.assertLess(events.index("review"), events.index("final-report"))
+
+    def test_run_context_stage_timeout_raises_pipeline_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = RunContext(Path(tmp), "test")
+            with mock.patch(
+                "scripts.ghb_ppt.subprocess.run",
+                side_effect=subprocess.TimeoutExpired(cmd=["sleep"], timeout=1),
+            ):
+                with self.assertRaisesRegex(PipelineError, "timed out"):
+                    run.run("stage-x", ["sleep", "999"])
+            payload = json.loads((run.run_dir / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual(payload["stages"][-1]["stage"], "stage-x")
+            self.assertIn("timed out", payload["stages"][-1]["stderr"])
+
+    def test_review_with_corrupt_manifest_fails_actionably(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / ".ghb").mkdir()
+            (project / ".ghb" / "evidence-manifest.json").write_text(
+                "{not valid json", encoding="utf-8"
+            )
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = main(["review", "--project", str(project)])
+            self.assertEqual(code, 1)
+            self.assertIn("invalid evidence manifest", stderr.getvalue())
 
     def test_build_prevalidation_ignores_stale_font_report_until_current_embedding(self):
         with tempfile.TemporaryDirectory() as tmp:

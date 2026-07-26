@@ -39,6 +39,24 @@ class FixCoverFontTest(unittest.TestCase):
             self.assertEqual(second.replacements, 0)
             self.assertEqual(second.changed_parts, 0)
 
+    def test_zero_replacement_leaves_archive_bytes_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cover.pptx"
+            make_cover(path)
+            fix_cover_font(path)
+            normalized = path.read_bytes()
+            result = fix_cover_font(path)
+            self.assertEqual(result.replacements, 0)
+            self.assertEqual(path.read_bytes(), normalized)
+
+    def test_font_name_with_backslash_is_written_literally(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cover.pptx"
+            make_cover(path)
+            result = fix_cover_font(path, font="Weird\\1 Font")
+            self.assertGreaterEqual(result.replacements, 1)
+            self.assertIn('typeface="Weird\\1 Font"', slide_xml(path))
+
     def test_invalid_input_fails_without_overwriting(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cover.pptx"

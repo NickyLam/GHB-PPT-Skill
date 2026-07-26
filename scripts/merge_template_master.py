@@ -220,25 +220,27 @@ def find_template_section_frame(
     frame_x = int(frame_off.get("x", "0"))
     if left_inset_px < 0:
         raise MergeError("section frame left inset must not be negative")
-    if frame_x + frame_width > slide_width:
-        # The reference template intentionally bleeds this group a few pixels
-        # past the right edge. Body-slide quality gates treat that as an error,
-        # so preserve its size and appearance while right-aligning it in-frame.
-        frame_off.set("x", str(max(0, slide_width - frame_width)))
+    # The reference template intentionally bleeds this group a few pixels past
+    # the right slide edge so its visible right border renders flush with the
+    # slide boundary in PowerPoint/WPS. Preserve that original position: pulling
+    # the group back inside the slide leaves a visible seam on the right edge.
+    # validate_ghb_pptx.py recognises this native frame as intentional bleed.
     if left_inset_px:
-        # Consulting pages use a slightly narrower title band. Anchor the
-        # native group to the physical right edge first, then move only its
-        # left edge right so the branded frame remains flush with the slide.
+        # Consulting pages use a slightly narrower title band. Keep the native
+        # group's right edge at its original (bleed-preserving) position and
+        # move only its left edge right so the branded frame stays flush.
         inset = round(left_inset_px * slide_width / 1280)
         if inset >= frame_width:
             raise MergeError("section frame left inset leaves no visible title frame")
-        frame_off.set("x", str(max(0, slide_width - frame_width) + inset))
+        frame_off.set("x", str(frame_x + inset))
         frame_ext.set("cx", str(frame_width - inset))
-        # The template's outer group is not the visible right edge: its title
-        # shape ends a small distance before the group's child extent. For the
-        # consulting profile, eliminate that render-visible seam while leaving
-        # the default GHB frame geometry untouched.
-        flush_section_frame_visible_right_edge(frame)
+    # The template's outer group is not the visible right edge: its title
+    # shape ends a small distance before the group's child extent, leaving a
+    # render-visible seam between the branded frame's right border and the
+    # slide edge. Extend the visible title shape to the child-extent right edge
+    # for every profile (default GHB and the consulting variant) so the frame
+    # border is flush with the slide rather than a hair short of it.
+    flush_section_frame_visible_right_edge(frame)
     # PowerPoint attached authoring tags to the placeholder shape. They are
     # slide-specific metadata, not visual content, so carrying their r:id into
     # another slide would create a dangling relationship. Remove that metadata

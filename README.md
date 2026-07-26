@@ -56,7 +56,7 @@ python3 -m pytest -q
 渲染为可选增强，需要 LibreOffice/soffice 和 Poppler `pdftoppm`。没有
 渲染器时，构建和 OOXML 验证仍可运行，但不能宣称最终视觉效果通过。
 
-## 快速开始
+## 快速开始（Standard 默认路径）
 
 创建项目并分析模板：
 
@@ -67,20 +67,28 @@ python3 scripts/ghb_ppt.py analyze-template \
   --template templates/GHB_PPT_模板.pptx
 ```
 
-在 `projects/demo/` 准备：
+在 `projects/demo/` 准备（Standard 只需这些）：
 
-- `analysis/cover_fill_plan.json`
 - `sources/source.md`
-- `confirmation.json`（六项确认的机器可读凭证）
-- `design_spec.md` 与 `spec_lock.md`
-- `content_model.json`（可追溯的论点与不可删减项）
-- `art_direction.json`（视觉命题、叙事弧、页面家族、锚点页与图像策略）
-- `visual_profile.json`（项目级视觉阈值与预算）
-- `layout_plan.json`
-- `svg_output/*.svg`
+- `brief.json`（一次确认的机器可读凭证）
+- `deck_plan.json`（故事、风格与逐页设计意图）
+- `analysis/cover_fill_plan.json`
+- `svg_output/*.svg`（逐页创作）
 - `notes/total.md`（需要备注时）
 
-完整 authoring 约束见 [SKILL.md](SKILL.md) 和
+然后投影兼容合同（`confirmation/content_model/layout_plan/design_spec/spec_lock`
+由 `plan` 确定性生成，不要求手写）：
+
+```bash
+python3 scripts/ghb_ppt.py plan \
+  --project projects/demo \
+  --workflow-mode standard
+```
+
+完整的 `confirmation.json`、`design_spec.md`、`spec_lock.md`、
+`content_model.json`、`art_direction.json`、`visual_profile.json`、
+`layout_plan.json` 只在 `Strict` 模式要求作者逐份维护。完整 authoring
+约束见 [SKILL.md](SKILL.md) 和
 [references/authoring-workflow.md](references/authoring-workflow.md)。
 
 执行完整构建：
@@ -111,9 +119,11 @@ python3 scripts/ghb_ppt.py build \
 ```text
 doctor             环境、依赖、模板、字体、渲染器和安装 Skill 漂移检查
 init               创建规范项目目录
+plan               Standard 从 brief/deck_plan 投影兼容合同；Strict 生成规划草稿
 analyze-template   分析模板槽位、母版和版式
 build-cover        生成模板封面并修复字体
-check-project      强制校验确认、art direction、视觉合同、内容模型和版式语义
+check-plan         指导级规划检查：草稿提示（advisory）与合同漂移（error）
+check-project      校验确认、内容模型与版式语义；视觉合同需 --require-visual-contract
 check-svg          运行 authored SVG 综合质量门
 build-content      finalize 到独立目录、正式移除白底、导出正文 PPTX
 merge              合并封面、正文、模板母版和可选致谢页
@@ -266,6 +276,10 @@ A/B/C/D 最终 PPTX 基线。
 通用 template-fill、SVG finalize/转换、source converters、图片后端和
 图标资源位于 `scripts/ppt_master/` 与 `templates/icons/`。GHB 专用
 编排、白底移除、OOXML 合并、验证和渲染位于顶层 `scripts/`。
+
+注意：`templates/icons/` 是可选的离线图标库（体积大，已被 gitignore，
+默认未安装）。缺失时 `<use data-icon>` 无法解析，相关图标门禁会报错；
+不使用内置图标时不受影响。
 
 同步上游前阅读
 [references/vendor-sync-policy.md](references/vendor-sync-policy.md)，只引入

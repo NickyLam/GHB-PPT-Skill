@@ -6,8 +6,8 @@
   "canvas": {"width": 1280, "height": 720},
   "cover_slots": {"title": "s01_sh8", "subtitle": "s01_sh6", "date": "s01_sh4"},
   "header_safe_zones": {
-    "logo": [56, 96, 250, 80],
-    "title": [88, 96, 812, 96],
+    "logo": [0, 0, 276, 97],
+    "title": [88, 176, 812, 50],
     "section": [930, 96, 294, 80]
   },
   "body_surface": [56, 96, 1168, 608],
@@ -20,7 +20,7 @@
   "ending_slide_index": 4,
   "inference": {
     "cover_slots": "geometry-and-font-analysis",
-    "safe_zones": "reviewed against native GHB title frame and authored SVG surface",
+    "safe_zones": "logo=native brand mark footprint (image 8, y<=96); title=authored band below the logo; section=native right-top title frame reservation",
     "brand": "reviewed from explicit template slide colors and theme dark color"
   }
 }

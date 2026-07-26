@@ -70,8 +70,36 @@ description: 使用内置 GHB 模板创建、构建、修复或验证企业演�
 2. 页数或演讲时长；
 3. `instructional` / `briefing` / `narrative`；
 4. 逐页大纲和保留/压缩策略；
-5. 视觉风格；
+5. **视觉风格**——必须完整展示所有可用档案供用户选择（见下方说明）；
 6. 图片和图标来源。
+
+#### 视觉风格确认方式
+
+确认视觉风格时，**必须**使用 `show_widget` 展示交互式选择器，让用户看到每个
+可用视觉档案的名称、特征标签、配色主题和 demo 效果图后再做选择。
+
+调用方式（template 模式）：
+
+```
+show_widget(
+  widget_path="assets/visual_profile_picker.html",
+  title="visual_profile_picker",
+  data={}
+)
+```
+
+模板内嵌了每个档案的 SVG 风格预览图（不依赖外部文件），包括：
+- GHB 默认：品牌红卡片布局
+- 咨询研究型：结论式标题 + 蓝灰条形比较 + 来源页脚
+- 瑞士国际主义：16列网格 + 超细巨号 + 锚点色横条（随主题色变化）
+- 学术技术蓝图：架构图节点+箭头 + 代码块语法高亮
+
+若需覆盖默认 profiles 数据，可在 `data.profiles` 中传入自定义数组。
+
+- 用户在 widget 中选择后，agent 收到 `{action:"select_visual_profile",
+  visual_profile:"...", anchor_theme:"..."}` 即可写入 deck_plan.json。
+- 若 `show_widget` 不可用（如纯终端模式），降级为文本列表+编号选择，但必须
+  同样列出全部四个档案的名称、特征和可选主题色。
 
 用户确认后写 `brief.json`，不要让用户分别确认内容模型、艺术方向、视觉画像
 和布局合同。`deck_plan.json` 只记录故事、风格和逐页设计意图。字段以
@@ -256,11 +284,15 @@ Strict 的交付证据包括 `reports/visual-review.json`、
 | `init` | 按模式创建项目 |
 | `plan` | Standard 投影兼容合同；Strict 生成规划草稿 |
 | `analyze-template` | 生成模板分析与 `template_profile.json` |
+| `check-plan` | 指导级规划检查：草稿提示与合同漂移 |
 | `check-project` | 按工作流模式检查作者合同 |
 | `check-svg` | 按模式运行 SVG 门禁 |
 | `build` | 构建、合并、验证、渲染和报告 |
 | `render` | 生成 PDF、逐页 PNG 和 contact sheet |
 | `review` | 显式视觉评审；Strict release 必需 |
+
+其余子命令（`build-cover`、`build-content`、`merge`、`validate`、`report`）
+见 [README.md](README.md) 的「统一命令」完整列表。
 
 ## 维护边界
 

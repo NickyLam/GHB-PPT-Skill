@@ -292,37 +292,57 @@ def _ghb_chrome_errors(
             (node for node in header.iter() if node.get("id") == "template-section-label"),
             None,
         )
-        if main_title is not None and section_label is not None:
+        zones = (
+            template_profile.get("header_safe_zones")
+            if isinstance(template_profile, dict)
+            else None
+        )
+
+        def zone(name: str, fallback: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+            value = zones.get(name) if isinstance(zones, dict) else None
+            if isinstance(value, list) and len(value) == 4:
+                try:
+                    return tuple(float(item) for item in value)
+                except (TypeError, ValueError):
+                    return fallback
+            return fallback
+
+        if main_title is not None:
             title_box = qa_box(main_title)
-            section_box = qa_box(section_label)
-            if title_box is None or section_box is None:
-                errors.append(
-                    "header-safe-zone-contract: main title and template section label "
-                    "must declare data-qa-box"
-                )
-            else:
+            # The GHB brand logo (and its English sub-line) is a fixed template
+            # element at upper left on every body layout. An authored title
+            # that rises into that band renders on top of the logo regardless
+            # of whether the page also uses a section label, so guard it
+            # whenever a template profile describes the logo footprint.
+            if title_box is not None and zones is not None:
                 tx, ty, tw, th = title_box
-                # The semantic label is replaced by the native GHB frame at
-                # merge time. Reserve that full template footprint rather than
-                # only the short source text's glyph box.
-                zones = (
-                    template_profile.get("header_safe_zones")
-                    if isinstance(template_profile, dict)
-                    else None
-                )
-                section_zone = zones.get("section") if isinstance(zones, dict) else None
-                sx, sy, sw, sh = (
-                    tuple(float(value) for value in section_zone)
-                    if isinstance(section_zone, list) and len(section_zone) == 4
-                    else (930.0, 96.0, 294.0, 80.0)
-                )
-                overlap_w = max(0.0, min(tx + tw, sx + sw) - max(tx, sx))
-                overlap_h = max(0.0, min(ty + th, sy + sh) - max(ty, sy))
-                if overlap_w > 0 and overlap_h > 0:
+                lx, ly, lw, lh = zone("logo", (0.0, 0.0, 276.0, 97.0))
+                logo_overlap_w = max(0.0, min(tx + tw, lx + lw) - max(tx, lx))
+                if logo_overlap_w > 0 and ty < ly + lh:
                     errors.append(
-                        "header-safe-zone-collision: main title overlaps the native "
-                        "template section-frame reservation"
+                        "header-safe-zone-collision: main title intrudes the GHB logo "
+                        "band; place the title below the logo (title safe-area top)"
                     )
+            if section_label is not None:
+                section_box = qa_box(section_label)
+                if title_box is None or section_box is None:
+                    errors.append(
+                        "header-safe-zone-contract: main title and template section label "
+                        "must declare data-qa-box"
+                    )
+                else:
+                    tx, ty, tw, th = title_box
+                    # The semantic label is replaced by the native GHB frame at
+                    # merge time. Reserve that full template footprint rather
+                    # than only the short source text's glyph box.
+                    sx, sy, sw, sh = zone("section", (930.0, 96.0, 294.0, 80.0))
+                    overlap_w = max(0.0, min(tx + tw, sx + sw) - max(tx, sx))
+                    overlap_h = max(0.0, min(ty + th, sy + sh) - max(ty, sy))
+                    if overlap_w > 0 and overlap_h > 0:
+                        errors.append(
+                            "header-safe-zone-collision: main title overlaps the native "
+                            "template section-frame reservation"
+                        )
         marker_candidates = [
             node
             for node in header.iter()

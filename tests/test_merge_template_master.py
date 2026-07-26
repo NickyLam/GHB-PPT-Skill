@@ -99,7 +99,9 @@ class MergeTemplateMasterTest(unittest.TestCase):
                 ext = frame.find("p:grpSpPr/a:xfrm/a:ext", NS)
                 presentation = ET.fromstring(parts["ppt/presentation.xml"])
                 slide_size = presentation.find("p:sldSz", NS)
-                self.assertLessEqual(int(off.get("x")) + int(ext.get("cx")), int(slide_size.get("cx")))
+                # The native frame keeps the template's intentional right-edge
+                # bleed so its visible border renders flush with the slide.
+                self.assertGreaterEqual(int(off.get("x")) + int(ext.get("cx")), int(slide_size.get("cx")))
 
     def test_profiled_section_frame_uses_kaiti_and_is_right_flush(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -167,10 +169,13 @@ class MergeTemplateMasterTest(unittest.TestCase):
             profiled_width, profiled_x, profiled_frame_width, profiled_child_right, profiled_visible_right, fonts = frame_geometry(profiled.output)
             inset = round(24 * width / 1280)
             self.assertEqual(profiled_width, width)
-            self.assertEqual(profiled_x + profiled_frame_width, width)
+            # Both variants keep the template's bleed-preserving right edge and
+            # the inset only narrows the frame from the left.
+            self.assertEqual(profiled_x + profiled_frame_width, default_x + default_width)
+            self.assertGreaterEqual(profiled_x + profiled_frame_width, width)
             self.assertEqual(profiled_x - default_x, inset)
             self.assertEqual(default_width - profiled_frame_width, inset)
-            self.assertLess(default_visible_right, default_child_right)
+            self.assertEqual(default_visible_right, default_child_right)
             self.assertEqual(profiled_visible_right, profiled_child_right)
             self.assertTrue(fonts)
             self.assertTrue(all(font == "KaiTi" for font in fonts))

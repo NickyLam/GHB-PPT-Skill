@@ -19,6 +19,7 @@ actionable message rather than pretend the deck is self-contained.
 
 from __future__ import annotations
 
+import html
 import re
 import sys
 import tempfile
@@ -63,9 +64,9 @@ def collect_used_characters(pptx_path: Path) -> set[str]:
                 continue
             xml = archive.read(name).decode("utf-8", errors="ignore")
             for run in text_pattern.findall(xml):
-                chars.update(
-                    run.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-                )
+                # html.unescape resolves named and numeric entities in one
+                # pass, avoiding the double-decode of sequential replaces.
+                chars.update(html.unescape(run))
     return chars
 
 
@@ -251,12 +252,16 @@ def inject_embedded_fonts(pptx_path: Path, fonts: list[EmbeddedFont], output_pat
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = output_path.with_suffix(output_path.suffix + ".tmp")
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
-        for info in infos:
-            out.writestr(info, rewritten.get(info.filename, blobs[info.filename]))
-        for part_name, font in zip(part_names, fonts):
-            out.writestr(part_name, font.data)
-    tmp.replace(output_path)
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as out:
+            for info in infos:
+                out.writestr(info, rewritten.get(info.filename, blobs[info.filename]))
+            for part_name, font in zip(part_names, fonts):
+                out.writestr(part_name, font.data)
+        tmp.replace(output_path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def embed_fonts(
@@ -281,13 +286,11 @@ def embed_fonts(
     names: list[str] = []
     subsetted_names: list[str] = []
     full_names: list[str] = []
-    fs_type_ok = True
     for font_path in font_paths:
         if not font_path.is_file():
             raise FontEmbedError(f"font file not found: {font_path}")
         fs_type = read_fs_type(font_path)
         if not is_embeddable(fs_type):
-            fs_type_ok = False
             raise FontEmbedError(
                 f"{font_path.name} has OS/2.fsType={fs_type:#06x} which forbids embedding; "
                 "choose an embeddable font or drop --embed-fonts"
@@ -312,7 +315,8 @@ def embed_fonts(
         "embedded_font_names": names,
         "subsetted_font_names": subsetted_names,
         "full_font_names": full_names,
-        "fsType_ok": fs_type_ok,
+        # A forbidding fsType raises above, so reaching the report means OK.
+        "fsType_ok": True,
         "characters": len(characters),
         "output": str(output_path),
     }

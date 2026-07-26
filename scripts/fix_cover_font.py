@@ -40,11 +40,8 @@ def fix_cover_font(path: Path, font: str = PRIMARY_CJK_FONT) -> FontFixResult:
             bad = archive.testzip()
             if bad:
                 raise FontFixError(f"corrupt ZIP member: {bad}")
-            entries = {
-                info.filename: archive.read(info.filename)
-                for info in archive.infolist()
-                if not info.is_dir()
-            }
+            infos = [info for info in archive.infolist() if not info.is_dir()]
+            entries = {info.filename: archive.read(info.filename) for info in infos}
     except zipfile.BadZipFile as exc:
         raise FontFixError(f"invalid PPTX ZIP: {path}") from exc
 
@@ -57,23 +54,30 @@ def fix_cover_font(path: Path, font: str = PRIMARY_CJK_FONT) -> FontFixResult:
         text = entries[slide].decode("utf-8")
         updated = text
         for old in SOURCE_FONTS:
-            updated, count = re.subn(
-                rf'typeface="{re.escape(old)}"',
-                f'typeface="{font}"',
-                updated,
-            )
-            replacements += count
+            # Plain string replacement: the target font name must never be
+            # interpreted as a regex replacement template (backslashes, \g<1>).
+            needle = f'typeface="{old}"'
+            count = updated.count(needle)
+            if count:
+                updated = updated.replace(needle, f'typeface="{font}"')
+                replacements += count
         if updated != text:
             entries[slide] = updated.encode("utf-8")
             changed_parts += 1
+
+    if not changed_parts:
+        # Nothing to normalize; keep the original archive byte-for-byte.
+        return FontFixResult(path, 0, 0)
 
     fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     os.close(fd)
     temp_path = Path(temp_name)
     try:
         with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name, payload in entries.items():
-                archive.writestr(name, payload)
+            for info in infos:
+                # Reuse the original ZipInfo so compression choices and
+                # timestamps survive the rewrite.
+                archive.writestr(info, entries[info.filename])
         with zipfile.ZipFile(temp_path) as archive:
             bad = archive.testzip()
             if bad:

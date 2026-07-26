@@ -46,6 +46,23 @@ FONTCONFIG_FILES = (
 )
 
 
+def _timeout_from_env(name: str, default: float) -> float:
+    """Read a positive timeout override in seconds, falling back on bad input."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+# Ceilings so a hung LibreOffice/pdftoppm cannot block the pipeline forever.
+RENDER_TIMEOUT_SECONDS = _timeout_from_env("GHB_RENDER_TIMEOUT", 600.0)
+FC_LIST_TIMEOUT_SECONDS = _timeout_from_env("GHB_FC_LIST_TIMEOUT", 30.0)
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -122,14 +139,27 @@ def detect_renderer(preferred: str = "auto") -> tuple[str, str]:
 
 def _run(command: list[str], *, env: dict[str, str] | None = None) -> RenderCommand:
     started = time.monotonic()
-    completed = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=env,
-    )
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=RENDER_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return RenderCommand(
+            command=command,
+            returncode=-1,
+            stdout="",
+            stderr=(
+                f"command timed out after {RENDER_TIMEOUT_SECONDS:.0f}s "
+                "(override with GHB_RENDER_TIMEOUT)"
+            ),
+            duration_seconds=round(time.monotonic() - started, 3),
+        )
     return RenderCommand(
         command=command,
         returncode=completed.returncode,
@@ -254,7 +284,16 @@ def _font_warning(font_paths: list[Path] | None = None) -> str | None:
     fc_list = shutil.which("fc-list")
     if not fc_list:
         return "fontconfig is unavailable; target CJK font presence was not checked"
-    completed = subprocess.run([fc_list], capture_output=True, text=True, errors="replace")
+    try:
+        completed = subprocess.run(
+            [fc_list],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=FC_LIST_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return "fc-list timed out; target CJK font presence was not checked"
     if preferred_cjk_font(detect_cjk_fonts(completed.stdout)) is None:
         return (
             f"Neither {PRIMARY_CJK_FONT} nor {LEGACY_CJK_FONT} is installed for this renderer; "
@@ -309,6 +348,10 @@ def _render_outputs(
             staging.glob("slide-*.png"),
             key=lambda path: int(path.stem.rsplit("-", 1)[-1]),
         )
+        if not pages:
+            # Some pdftoppm builds omit the page-number suffix for single-page
+            # PDFs, emitting "slide.png" instead of "slide-1.png".
+            pages = [path for path in (staging / "slide.png",) if path.is_file()]
         if raster.returncode or not pages:
             detail = raster.stderr.strip() or raster.stdout.strip() or "no page PNGs produced"
             raise RenderError(f"PDF rasterization failed: {detail}")
@@ -383,7 +426,11 @@ def render_pptx(
         _write_report_atomic(output_dir, report)
         return report
 
-    assert report.renderer_path is not None
+    if report.renderer_path is None:
+        report.status = "error"
+        report.errors.append("renderer path was not resolved")
+        _write_report_atomic(output_dir, report)
+        return report
     try:
         final_pdf, final_pages, final_contact = _render_outputs(
             report,

@@ -30,6 +30,24 @@ CONSULTING_RESEARCH_VISUAL_PROFILE = "consulting-research-cn-v1"
 CONSULTING_RESEARCH_SECTION_FRAME_FONT = "KaiTi"
 CONSULTING_RESEARCH_SECTION_FRAME_LEFT_INSET_PX = 24.0
 
+
+def _timeout_from_env(name: str, default: float) -> float:
+    """Read a positive timeout override in seconds, falling back on bad input."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+# Conservative ceilings so a hung LibreOffice or font tool cannot block a
+# build forever; override via the environment for unusually slow hosts.
+STAGE_TIMEOUT_SECONDS = _timeout_from_env("GHB_STAGE_TIMEOUT", 600.0)
+FC_LIST_TIMEOUT_SECONDS = _timeout_from_env("GHB_FC_LIST_TIMEOUT", 30.0)
+
 sys.path.insert(0, str(ROOT))
 from scripts.remove_svg_background import (  # noqa: E402
     BackgroundRemovalError,
@@ -55,6 +73,7 @@ from scripts.font_policy import (  # noqa: E402
     PRIMARY_CJK_FONT,
     count_pptx_typeface,
     detect_cjk_fonts,
+    font_family_installed,
     preferred_cjk_font,
     resolve_consulting_research_font,
     resolve_font_file,
@@ -129,14 +148,33 @@ class RunContext:
             self.plan(stage, " ".join(command))
             return CommandResult(command, 0, "", "", 0.0)
         started = time.monotonic()
-        completed = subprocess.run(
-            command,
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-        )
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=STAGE_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired as exc:
+            duration = round(time.monotonic() - started, 3)
+            self.record.stages.append(
+                {
+                    "stage": stage,
+                    "command": command,
+                    "returncode": None,
+                    "stdout": "",
+                    "stderr": f"timed out after {STAGE_TIMEOUT_SECONDS:.0f}s",
+                    "duration_seconds": duration,
+                }
+            )
+            self._write_record()
+            raise PipelineError(
+                f"stage {stage!r} timed out after {STAGE_TIMEOUT_SECONDS:.0f}s "
+                "(override with GHB_STAGE_TIMEOUT)"
+            ) from exc
         result = CommandResult(
             command=command,
             returncode=completed.returncode,
@@ -917,6 +955,8 @@ def _profiled_section_frame_options(
             resolved_typeface or CONSULTING_RESEARCH_SECTION_FRAME_FONT,
             CONSULTING_RESEARCH_SECTION_FRAME_LEFT_INSET_PX,
         )
+    if profile == "swiss-international-cn-v1":
+        return (None, CONSULTING_RESEARCH_SECTION_FRAME_LEFT_INSET_PX)
     return None, 0.0
 
 
@@ -926,7 +966,16 @@ def _fontconfig_output() -> str:
     fc_list = shutil.which("fc-list")
     if not fc_list:
         return ""
-    completed = subprocess.run([fc_list], capture_output=True, text=True, errors="replace")
+    try:
+        completed = subprocess.run(
+            [fc_list],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=FC_LIST_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return ""
     return completed.stdout if completed.returncode == 0 else ""
 
 
@@ -1027,7 +1076,18 @@ def _resolve_embed_font_paths(explicit: list[Path]) -> list[Path]:
         raise PipelineError(
             "--embed-fonts needs a font file; fc-list is unavailable, pass --embed-font PATH"
         )
-    completed = subprocess.run([fc_list], capture_output=True, text=True, errors="replace")
+    try:
+        completed = subprocess.run(
+            [fc_list],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=FC_LIST_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise PipelineError(
+            "--embed-fonts could not list installed fonts (fc-list timed out); pass --embed-font PATH"
+        ) from exc
     cjk = detect_cjk_fonts(completed.stdout.lower())
     target = preferred_cjk_font(cjk)
     font_file = resolve_font_file(target, completed.stdout) if target else None
@@ -1397,6 +1457,17 @@ def _load_review_authorization(path: Path | None, project: Path) -> RemoteAuthor
     return RemoteAuthorization(
         payload["provider"], payload["destination"], payload["retention"], tuple(slide_ids),
     )
+
+
+def _deterministic_report_status(report_path: Path) -> str:
+    """Read the actual deterministic outcome from a quality report."""
+    payload = _load_json_evidence(report_path)
+    if not isinstance(payload, dict):
+        return "failed"
+    quality = payload.get("quality")
+    outcome = quality.get("deterministic_outcome") if isinstance(quality, dict) else None
+    status = outcome.get("status") if isinstance(outcome, dict) else None
+    return str(status) if status else "failed"
 
 
 def _inactive_review_report(outcome: str, *, deterministic_status: str) -> dict[str, Any]:
@@ -1801,14 +1872,23 @@ def doctor_payload(template: Path) -> dict[str, Any]:
     font_output_raw = ""
     fc_list = shutil.which("fc-list")
     if fc_list:
-        completed = subprocess.run([fc_list], capture_output=True, text=True, errors="replace")
-        font_output_raw = completed.stdout
+        try:
+            completed = subprocess.run(
+                [fc_list],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=FC_LIST_TIMEOUT_SECONDS,
+            )
+            font_output_raw = completed.stdout
+        except subprocess.TimeoutExpired:
+            font_output_raw = ""
         font_output = font_output_raw.lower()
     cjk_fonts = detect_cjk_fonts(font_output)
     fonts = {
         **cjk_fonts,
-        "Arial Black": "arial black" in font_output,
-        "Arial": "arial" in font_output,
+        "Arial Black": font_family_installed(font_output_raw, "Arial Black"),
+        "Arial": font_family_installed(font_output_raw, "Arial"),
     }
     target_cjk_font = preferred_cjk_font(cjk_fonts)
     font_embedding = _font_embedding_payload(target_cjk_font, font_output_raw)
@@ -2409,16 +2489,19 @@ def main(argv: list[str] | None = None) -> int:
                     raise PipelineError("review requires a completed evidence manifest")
                 freshness = None
                 if not run.dry_run:
-                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                    freshness = _review_input_freshness(
-                        evidence_freshness(
-                            project,
-                            manifest,
-                            run_id=str(manifest.get("run_id", "")),
-                            include_final=True,
-                            pptx_path=pptx_path,
+                    try:
+                        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                        freshness = _review_input_freshness(
+                            evidence_freshness(
+                                project,
+                                manifest,
+                                run_id=str(manifest.get("run_id", "")),
+                                include_final=True,
+                                pptx_path=pptx_path,
+                            )
                         )
-                    )
+                    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+                        raise PipelineError(f"invalid evidence manifest: {exc}") from exc
                     if not freshness.fresh:
                         raise PipelineError("review requires fresh deterministic and render evidence")
                 review_report, _policy = run_optional_review(
@@ -2616,7 +2699,9 @@ def main(argv: list[str] | None = None) -> int:
                             output_dir=project / "render",
                             dpi=args.render_dpi,
                         )
-                deterministic_status = "passed"
+                deterministic_status = (
+                    "passed" if run.dry_run else _deterministic_report_status(pre_json)
+                )
                 review_freshness = None
                 if args.review and render_dir is not None:
                     review_report, _policy = run_optional_review(

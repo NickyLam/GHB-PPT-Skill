@@ -77,6 +77,7 @@ class SlideSummary:
     title: str = ""
     full_slide_pictures: int = 0
     out_of_bounds_objects: int = 0
+    section_frame_bleed_objects: int = 0
     full_white_rectangles: int = 0
     notes_chars: int = 0
     empty_text_boxes: int = 0
@@ -382,7 +383,23 @@ def _summarize_slide(
         if not nested_in_group and (
             left < -1 or top < -1 or left + width > slide_width + 1 or top + height > slide_height + 1
         ):
-            summary.out_of_bounds_objects += 1
+            # The GHB template's native section-title frame intentionally bleeds
+            # a few px past the right slide edge so its border renders flush.
+            # Treat that specific native group as intentional bleed, not an error.
+            is_section_frame_bleed = (
+                shape.shape_type == MSO_SHAPE_TYPE.GROUP
+                and any(
+                    getattr(child, "name", "") == "2. Slide Title"
+                    for child in getattr(shape, "shapes", [])
+                )
+                and left >= 0
+                and top >= 0
+                and top + height <= slide_height + 1
+            )
+            if is_section_frame_bleed:
+                summary.section_frame_bleed_objects += 1
+            else:
+                summary.out_of_bounds_objects += 1
         area_ratio = max(width, 0) * max(height, 0) / slide_area
         if shape.shape_type == MSO_SHAPE_TYPE.PICTURE and area_ratio >= 0.85:
             summary.full_slide_pictures += 1
@@ -432,6 +449,14 @@ def _summarize_slide(
             "warning",
             "template-bleed",
             f"{summary.out_of_bounds_objects} template object(s) extend beyond slide bounds; verify intentional bleed visually",
+            index,
+        )
+    if summary.section_frame_bleed_objects:
+        _issue(
+            issues,
+            "warning",
+            "section-frame-bleed",
+            "native section-title frame bleeds past the right slide edge (template-intended flush border)",
             index,
         )
     if role == "body" and summary.full_slide_pictures and summary.text_objects == 0:

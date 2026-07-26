@@ -85,6 +85,35 @@
 左上 Logo、右上原生章节标题框（可见右边线贴齐页面边界）和模板正文底版；封面与致谢页仍沿用 GHB。字段缺失时不会改变任何默认 GHB 视觉。详见
 [visual-styles/consulting-research-cn-v1.md](visual-styles/consulting-research-cn-v1.md)。构建报告必须记录实际写入 PPTX 的字体；不能把缺失的 `KaiTi` 静默渲染为无衬线字体。
 
+若用户要的是“瑞士风 / 瑞士国际主义”视觉，可改填：
+
+```json
+{"visual_profile": "swiss-international-cn-v1", "anchor_theme": "ikb"}
+```
+
+`anchor_theme` 可选值：`ikb`(默认,克莱因蓝#002FA7) / `lemon-yellow`(#FFD500) / `lemon-green`(#C5E803) / `safety-orange`(#FF6B35)。
+
+它复刻 guizang-ppt-skill Style B：16 列严格网格、单一高饱和锚点色、字重阶梯"越大越细"（巨号200wt/正文400-500wt）、
+22 种命名版式(S01-S22)，禁止阴影/渐变/圆角/居中大标题/衬线体；全程使用无衬线字体族
+`Inter, Noto Sans SC`，无需额外字体开关，同样保留 GHB 左上 Logo、右上原生章节标题框和模板正文底版。
+字段缺失时不改变任何默认 GHB 视觉。详见
+[visual-styles/swiss-international-cn-v1.md](visual-styles/swiss-international-cn-v1.md)。
+
+若用户要的是“学术技术蓝图 / 技术分享 / 论文解读 / tech blueprint”视觉，可改填：
+
+```json
+{"visual_profile": "academic-tech-blueprint-cn-v1", "anchor_theme": "deep-navy"}
+```
+
+`anchor_theme` 可选值：`deep-navy`(默认, primary #1E3A5F / secondary #4A90D9) /
+`electric-blue`(primary #0066FF / secondary #00D1FF)。未知取值在投影前失败。
+
+它面向 AI/ML 论文、系统架构与技术方案：白底正文面板 + 深海军蓝/技术蓝强调色、
+粗体标题（600–700wt）、`JetBrains Mono` 等宽代码块、正交路由图表与 accent 边框节点，
+15 种命名版式(T01–T15)，禁止 3D/阴影/渐变/圆角/衬线体；同样保留 GHB 左上 Logo、
+右上原生章节标题框和模板正文底版。字段缺失时不改变任何默认 GHB 视觉。详见
+[visual-styles/academic-tech-blueprint-cn-v1.md](visual-styles/academic-tech-blueprint-cn-v1.md)。
+
 `ghb_ppt.py plan --workflow-mode standard` 会投影 `confirmation.json`、
 `content_model.json`、`layout_plan.json`、`design_spec.md` 和 `spec_lock.md`，
 供现有转换器兼容使用。投影文件不要求用户逐份维护。

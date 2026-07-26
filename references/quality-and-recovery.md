@@ -17,7 +17,12 @@ Treat a deck as deliverable only when all available gates complete:
 
 Warnings are not passes by default. Explain and review every warning. The
 bundled template intentionally has one cover object extending beyond the slide
-for bleed. A warning that both Source Han Sans SC and Microsoft YaHei are
+for bleed. Body slides report `section-frame-bleed` because the native
+section-title frame intentionally extends a few px past the right slide edge
+so its visible border renders flush in PowerPoint/WPS; this is the template's
+documented design, not an authoring defect. In strict mode waive it with a
+single `{"code": "section-frame-bleed", "slide": null, ...}` row. A warning
+that both Source Han Sans SC and Microsoft YaHei are
 missing means geometry can be reviewed, but Chinese visual fidelity cannot be
 claimed.
 

@@ -143,6 +143,41 @@ def test_standard_consulting_research_visual_profile_is_opt_in_and_projected() -
         assert "#00A6E8" in lock
 
 
+def test_standard_swiss_visual_profile_is_opt_in_and_projected() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "project"
+        _seed_confirmed_standard(project)
+        plan_path = project / "deck_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        plan["style"]["visual_profile"] = "swiss-international-cn-v1"
+        plan["style"]["anchor_theme"] = "ikb"
+        _write(plan_path, plan)
+
+        materialize_standard_contract(project)
+
+        layout = json.loads((project / "layout_plan.json").read_text(encoding="utf-8"))
+        assert layout[0]["visual_profile"] == "swiss-international-cn-v1"
+        confirmation = json.loads((project / "confirmation.json").read_text(encoding="utf-8"))
+        assert confirmation["decisions"]["visual_profile"] == "swiss-international-cn-v1"
+        design = (project / "design_spec.md").read_text(encoding="utf-8")
+        assert "Visual profile: swiss-international-cn-v1" in design
+        lock = (project / "spec_lock.md").read_text(encoding="utf-8")
+        assert "## visual_profile" in lock
+        assert "name: swiss-international-cn-v1" in lock
+        assert "anchor_theme: ikb" in lock
+        assert "preserve the GHB logo" in lock
+        assert "section_label: required id='template-section-label'" in lock
+        assert "font_family: 'Inter'" in lock
+        assert "Noto Sans SC" in lock
+        assert "weight_ladder: bigger=lighter" in lock
+        assert "anchor: #002FA7" in lock
+        assert "columns: 16" in lock
+        assert "S01-S22" in lock
+        assert "rounded corners, gradients, shadows" in lock
+        assert "KaiTi" not in lock
+        assert "Source Han Sans SC" not in lock
+
+
 def test_standard_research_visual_profile_rejects_unknown_value() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         project = Path(tmp) / "project"
@@ -296,3 +331,78 @@ def test_quick_contract_requires_only_source_and_authored_svg() -> None:
         (project / "sources" / "source.md").write_text("source", encoding="utf-8")
         (project / "svg_output" / "01.svg").write_text("<svg/>", encoding="utf-8")
         assert validate_project_contract(project, workflow_mode="quick") == []
+
+
+def test_standard_academic_visual_profile_projects_blueprint_spec_lock() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "project"
+        _seed_confirmed_standard(project)
+        plan_path = project / "deck_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        plan["style"]["visual_profile"] = "academic-tech-blueprint-cn-v1"
+        plan["style"]["anchor_theme"] = "electric-blue"
+        _write(plan_path, plan)
+
+        materialize_standard_contract(project)
+
+        lock = (project / "spec_lock.md").read_text(encoding="utf-8")
+        assert "name: academic-tech-blueprint-cn-v1" in lock
+        assert "anchor_theme: electric-blue" in lock
+        assert "accent_primary: #0066FF" in lock
+        assert "accent_secondary: #00D1FF" in lock
+        assert "T01-T15" in lock
+        assert "mono_family: 'JetBrains Mono'" in lock
+        assert "preserve the GHB logo" in lock
+        assert "S01-S22" not in lock
+
+
+def test_standard_academic_visual_profile_defaults_to_deep_navy() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "project"
+        _seed_confirmed_standard(project)
+        plan_path = project / "deck_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        plan["style"]["visual_profile"] = "academic-tech-blueprint-cn-v1"
+        _write(plan_path, plan)
+
+        materialize_standard_contract(project)
+
+        lock = (project / "spec_lock.md").read_text(encoding="utf-8")
+        assert "anchor_theme: deep-navy" in lock
+        assert "accent_primary: #1E3A5F" in lock
+
+
+def test_standard_academic_visual_profile_rejects_unknown_anchor_theme() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "project"
+        _seed_confirmed_standard(project)
+        plan_path = project / "deck_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        plan["style"]["visual_profile"] = "academic-tech-blueprint-cn-v1"
+        plan["style"]["anchor_theme"] = "hot-pink"
+        _write(plan_path, plan)
+
+        try:
+            materialize_standard_contract(project)
+        except WorkflowProfileError as exc:
+            assert "unsupported anchor_theme" in str(exc)
+        else:
+            raise AssertionError("unknown anchor_theme must fail before projection")
+
+
+def test_standard_swiss_visual_profile_rejects_unknown_anchor_theme() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "project"
+        _seed_confirmed_standard(project)
+        plan_path = project / "deck_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        plan["style"]["visual_profile"] = "swiss-international-cn-v1"
+        plan["style"]["anchor_theme"] = "neon-purple"
+        _write(plan_path, plan)
+
+        try:
+            materialize_standard_contract(project)
+        except WorkflowProfileError as exc:
+            assert "unsupported anchor_theme" in str(exc)
+        else:
+            raise AssertionError("unknown anchor_theme must fail before projection")

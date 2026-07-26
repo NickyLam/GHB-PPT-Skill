@@ -3,6 +3,7 @@ name: Offline regression
 on:
   pull_request:
   push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       visual_regression:
@@ -28,6 +29,8 @@ jobs:
           cache: pip
       - name: Install minimal dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Lint GHB-owned code
+        run: python -m ruff check .
       - name: Run deterministic offline tests
         run: python -m pytest -q
       - name: Build one editable GHB PPTX without GUI rendering

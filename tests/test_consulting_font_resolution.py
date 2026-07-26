@@ -5,8 +5,29 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from scripts.font_policy import resolve_consulting_research_font, rewrite_pptx_typeface
+from scripts.font_policy import (
+    font_family_installed,
+    resolve_consulting_research_font,
+    resolve_font_file,
+    rewrite_pptx_typeface,
+)
 from scripts.ghb_ppt import _effective_embed_font_paths, parser
+
+
+def test_font_family_matching_is_exact_not_substring() -> None:
+    black_only = "/fonts/ArialBlack.ttf: Arial Black:style=Regular\n"
+    assert font_family_installed(black_only, "Arial Black")
+    assert not font_family_installed(black_only, "Arial")
+    assert resolve_font_file("Arial", black_only) is None
+
+    both = black_only + "/fonts/Arial.ttf: Arial:style=Regular\n"
+    assert resolve_font_file("Arial", both) == "/fonts/Arial.ttf"
+    assert resolve_font_file("Arial Black", both) == "/fonts/ArialBlack.ttf"
+
+
+def test_resolve_font_file_still_matches_localized_aliases() -> None:
+    localized = "/fonts/SourceHanSansSC.otf: 思源黑体:style=Regular\n"
+    assert resolve_font_file("Source Han Sans SC", localized) == "/fonts/SourceHanSansSC.otf"
 
 
 def test_consulting_font_prefers_real_kaiti_then_verified_serif_fallback() -> None:

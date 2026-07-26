@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 import shutil
@@ -16,6 +17,7 @@ from scripts.render_ghb_pptx import (
     RenderError,
     _font_warning,
     _render_environment,
+    _run,
     build_parser,
     make_contact_sheet,
     render_pptx,
@@ -41,6 +43,15 @@ class RenderGhbPptxTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(RenderError, "without page images"):
                 make_contact_sheet([], Path(tmp) / "contact.png")
+
+    def test_run_converts_timeout_into_failed_command_result(self):
+        with mock.patch(
+            "scripts.render_ghb_pptx.subprocess.run",
+            side_effect=subprocess.TimeoutExpired(cmd=["soffice"], timeout=1),
+        ):
+            result = _run(["soffice", "--headless"])
+        self.assertEqual(result.returncode, -1)
+        self.assertIn("timed out", result.stderr)
 
     def test_source_han_sans_sc_satisfies_renderer_font_probe(self):
         probe = mock.Mock(stdout="Source Han Sans SC 思源黑体\n", returncode=0)

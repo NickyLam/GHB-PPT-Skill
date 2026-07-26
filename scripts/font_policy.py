@@ -188,19 +188,54 @@ _FONT_ALIASES = {
 }
 
 
-def resolve_font_file(font_name: str, fc_list_output: str) -> str | None:
-    """Return the on-disk file for ``font_name`` from raw ``fc-list`` output.
+def _families_from_fc_line(rest: str) -> list[str]:
+    """Split the family field of one ``fc-list`` line into family names."""
+    family_segment = rest.split(":", 1)[0]
+    return [family.strip() for family in family_segment.split(",") if family.strip()]
 
-    ``fc-list`` prints lines shaped like ``/path/to/font.otf: Family:style=...``.
-    Matching is done against the family aliases so ``Source Han Sans SC`` is
-    found regardless of localisation. Returns ``None`` when unresolved.
-    """
-    aliases = _FONT_ALIASES.get(font_name, (font_name.lower(),))
+
+def installed_font_families(fc_list_output: str) -> set[str]:
+    """Return normalized family names parsed from raw ``fc-list`` output."""
+    families: set[str] = set()
     for line in fc_list_output.splitlines():
         path, sep, rest = line.partition(":")
         if not sep or not path.strip():
             continue
-        haystack = rest.lower()
-        if any(alias in haystack for alias in aliases):
+        for family in _families_from_fc_line(rest):
+            normalized = _normalized_font_name(family)
+            if normalized:
+                families.add(normalized)
+    return families
+
+
+def font_family_installed(fc_list_output: str, family_name: str) -> bool:
+    """Whether ``family_name`` matches an installed family exactly.
+
+    Substring checks would report ``Arial`` as installed when only
+    ``Arial Black`` exists, so compare whole normalized family names.
+    """
+    return _normalized_font_name(family_name) in installed_font_families(fc_list_output)
+
+
+def resolve_font_file(font_name: str, fc_list_output: str) -> str | None:
+    """Return the on-disk file for ``font_name`` from raw ``fc-list`` output.
+
+    ``fc-list`` prints lines shaped like ``/path/to/font.otf: Family:style=...``.
+    Matching compares whole normalized family names against the aliases so
+    ``Source Han Sans SC`` is found regardless of localisation without
+    substring false positives. Returns ``None`` when unresolved.
+    """
+    aliases = {
+        _normalized_font_name(alias)
+        for alias in _FONT_ALIASES.get(font_name, (font_name,))
+    }
+    for line in fc_list_output.splitlines():
+        path, sep, rest = line.partition(":")
+        if not sep or not path.strip():
+            continue
+        families = {
+            _normalized_font_name(family) for family in _families_from_fc_line(rest)
+        }
+        if families & aliases:
             return path.strip()
     return None

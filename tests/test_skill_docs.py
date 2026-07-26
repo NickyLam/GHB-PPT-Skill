@@ -106,3 +106,27 @@ def test_consulting_content_profile_is_explicit_and_visual_style_stays_separate(
     assert "font-resolution-report.json" in visual_profile
     assert "--consulting-font" in skill
     assert "--consulting-font" in visual_profile
+
+
+def test_swiss_visual_profile_is_explicit_and_sans_serif_only() -> None:
+    skill = _read("SKILL.md")
+    workflow_modes = _read("references/workflow-modes.md")
+    swiss = _read("references/visual-styles/swiss-international-cn-v1.md")
+
+    for document in (skill, workflow_modes, swiss):
+        assert "swiss-international-cn-v1" in document
+    assert "默认不启用" in swiss
+    assert "GHB" in swiss
+    assert "template-section-label" in swiss
+    # guizang Style B: IKB blue anchor, Inter + Noto Sans SC, weight inversion
+    assert "#002FA7" in swiss
+    assert "Inter" in swiss
+    assert "Noto Sans SC" in swiss
+    assert "越大越细" in swiss
+    assert "S01" in swiss
+    assert "S22" in swiss
+    assert "22" in swiss
+    for forbidden in ("阴影", "渐变", "圆角"):
+        assert forbidden in swiss
+    # Swiss is sans-serif only and must not reuse the consulting serif contract.
+    assert "KaiTi" not in swiss

@@ -181,6 +181,59 @@ class GhbSvgQualityTest(unittest.TestCase):
                 payload["files"][0]["visual_errors"],
             )
 
+    def test_main_title_intruding_logo_band_is_a_collision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = self.make_project(Path(tmp))
+            (project / "analysis").mkdir(exist_ok=True)
+            (project / "analysis" / "template_profile.json").write_text(
+                json.dumps(
+                    {
+                        "schema": "ghb.template-profile.v1",
+                        "header_safe_zones": {
+                            "logo": [0, 0, 276, 97],
+                            "title": [88, 176, 812, 50],
+                            "section": [930, 96, 294, 80],
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            path = project / "svg_output" / "01_timeline.svg"
+            base = path.read_text(encoding="utf-8")
+            intruding = base.replace(
+                '<g id="content"',
+                '<g id="header"><rect x="88" y="52" width="6" height="40" fill="#AB1F29"/>'
+                '<text id="main-title" data-qa-role="title" data-qa-box="108 44 520 44" '
+                'x="108" y="80" font-size="30">本次调研的六大主题</text></g><g id="content"',
+            )
+            path.write_text(intruding, encoding="utf-8")
+            payload = check_project(project, stage="authored")
+            self.assertFalse(payload["passed"])
+            self.assertTrue(
+                any(
+                    "intrudes the GHB logo" in message
+                    for message in payload["files"][0]["visual_errors"]
+                ),
+                payload["files"][0]["visual_errors"],
+            )
+
+            # A title placed inside the authored band below the logo is fine.
+            compliant = base.replace(
+                '<g id="content"',
+                '<g id="header"><rect x="88" y="182" width="6" height="40" fill="#AB1F29"/>'
+                '<text id="main-title" data-qa-role="title" data-qa-box="108 176 520 44" '
+                'x="108" y="212" font-size="30">本次调研的六大主题</text></g><g id="content"',
+            )
+            path.write_text(compliant, encoding="utf-8")
+            payload = check_project(project, stage="authored")
+            self.assertFalse(
+                any(
+                    "intrudes the GHB logo" in message
+                    for message in payload["files"][0]["visual_errors"]
+                ),
+                payload["files"][0]["visual_errors"],
+            )
+
     def test_broken_text_fails_and_cli_writes_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = self.make_project(Path(tmp), broken=True)

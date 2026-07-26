@@ -306,6 +306,36 @@ SWISS_ANCHOR_THEMES: dict[str, str] = {
     "safety-orange": "#FF6B35",
 }
 
+ACADEMIC_ANCHOR_THEMES: dict[str, dict[str, str]] = {
+    "deep-navy": {"primary": "#1E3A5F", "secondary": "#4A90D9"},
+    "electric-blue": {"primary": "#0066FF", "secondary": "#00D1FF"},
+}
+
+_PROFILE_ANCHOR_THEMES: dict[str, tuple[frozenset[str], str]] = {
+    "swiss-international-cn-v1": (frozenset(SWISS_ANCHOR_THEMES), "ikb"),
+    "academic-tech-blueprint-cn-v1": (frozenset(ACADEMIC_ANCHOR_THEMES), "deep-navy"),
+}
+
+
+def _anchor_theme(plan: dict[str, Any], visual_profile: str | None, path: Path) -> str | None:
+    """Return the validated anchor theme for profiles that define one.
+
+    Unknown values fail before projection so a typo never silently falls back
+    to the default palette; profiles without themed anchors return ``None``.
+    """
+    if visual_profile not in _PROFILE_ANCHOR_THEMES:
+        return None
+    allowed, default = _PROFILE_ANCHOR_THEMES[visual_profile]
+    style = plan.get("style")
+    theme = style.get("anchor_theme") if isinstance(style, dict) else None
+    if theme in (None, ""):
+        return default
+    if not isinstance(theme, str) or theme not in allowed:
+        raise WorkflowProfileError(
+            f"{path} has unsupported anchor_theme for {visual_profile}: {theme!r}"
+        )
+    return theme
+
 
 def _projected_spec_lock(brief: dict[str, Any], visual_profile: str | None, *, anchor_theme: str = "ikb") -> str:
     """Create the execution lock for a compact Standard contract.
@@ -377,6 +407,71 @@ def _projected_spec_lock(brief: dict[str, Any], visual_profile: str | None, *, a
 
 ## forbidden
 - full-canvas white overlays, any foreground that covers the native header, custom top meta headers, rounded corners, gradients, shadows, serif fonts, decorative icons, centered headings, bold weight on large text (>=48px), inventing layouts beyond S01-S22, and more than one anchor color per deck
+"""
+
+    if visual_profile == "academic-tech-blueprint-cn-v1":
+        theme = ACADEMIC_ANCHOR_THEMES.get(anchor_theme, ACADEMIC_ANCHOR_THEMES["deep-navy"])
+        return f"""# origin: standard-projection
+## canvas
+- viewBox: 0 0 1280 720
+- format: PPT 16:9
+
+## mode
+- mode: {brief['mode']}
+
+## visual_style
+- visual_style: custom
+- visual_style_behavior: academic tech blueprint treatment inside the GHB body field; preserve the native GHB header while using white body panels, bold sans-serif titles, monospace code blocks, orthogonally routed diagrams with accent-bordered nodes, and hairline rules; layouts must be T01-T15 only
+
+## visual_profile
+- name: academic-tech-blueprint-cn-v1
+- anchor_theme: {anchor_theme}
+- body_master_behavior: preserve the GHB logo, native right section-title frame, and template body panel; author only beneath the native header, never with a full-canvas overlay
+
+## colors
+- paper: #FFFFFF
+- ink: #1A1A1A
+- text_secondary: #6B7280
+- code_surface: #F3F4F6
+- hairline: #E5E7EB
+- accent_primary: {theme['primary']}
+- accent_secondary: {theme['secondary']}
+
+## typography
+- font_family: 'Inter', 'Helvetica', 'Arial', sans-serif
+- cjk_family: 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif
+- mono_family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace
+- weight_ladder: titles bold (32-40px:600-700), body regular (18-22px:400), mono code (14-18px:400), captions medium (12-14px:500)
+- title: 36 (weight 600-700)
+- body: 20 (weight 400)
+- code: 15 (weight 400, mono)
+- caption: 13 (weight 500)
+- source: 15 (weight 400)
+- footer: 14 (weight 400)
+
+## grid
+- columns: content grid on x=96..1192 (1096 px content width)
+- gutter: 24 px
+- alignment: flush-left titles and content baselines; no centered headings
+
+## layouts
+- allowed: T01-T15 only (15 named blueprint layouts)
+- diversity: 7-8 page deck must use at least 5 different layout IDs
+- repetition: no 3 consecutive pages with the same layout ID
+
+## template_header
+- preserve: GHB logo at upper left and native section-title frame at upper right
+- section_label: required id='template-section-label'; short chapter name only; reserve x=930..1224, y=96..176
+- section_frame: use the default sans-serif; no serif or per-page overrides
+
+## safe_area
+- body_surface: x=56..1224, y=96..704; white panel only, never a full-canvas overlay
+- title: x=96..1192, y=176..236; flush-left
+- content: x=96..1192, y=260..600; grid-aligned, flush-left
+- source_footer: x=96..1192, y=620..668; flush-left source, right page number
+
+## forbidden
+- full-canvas dark overlays, any foreground that covers the native header, 3D effects, shadows, gradients, rounded corners, serif fonts, centered headings, light-weight titles (weight < 500), diagonal diagram connectors, more than two accent colors, and inventing layouts beyond T01-T15
 """
 
     if visual_profile != "consulting-research-cn-v1":
@@ -617,10 +712,7 @@ def materialize_standard_contract(project: Path) -> list[Path]:
         )
     )
     if lock_is_projection:
-        anchor_theme = "ikb"
-        style = plan.get("style") if isinstance(plan.get("style"), dict) else {}
-        if isinstance(style.get("anchor_theme"), str) and style["anchor_theme"]:
-            anchor_theme = style["anchor_theme"]
+        anchor_theme = _anchor_theme(plan, visual_profile, plan_path) or "ikb"
         spec_lock.write_text(
             _projected_spec_lock(brief, visual_profile, anchor_theme=anchor_theme),
             encoding="utf-8",

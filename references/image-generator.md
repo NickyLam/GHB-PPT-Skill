@@ -435,7 +435,7 @@ C (AI-generated) supports three implementation modes sharing one `image_prompts.
 ### Path A — `image_gen.py --manifest` (Default)
 
 ```bash
-python3 scripts/image_gen.py \
+python3 scripts/ppt_master/image_gen.py \
   --manifest project/images/image_prompts.json \
   --output project/images
 ```
@@ -528,7 +528,7 @@ If Path A's backend fails twice in a row:
 3. Report to user: filename, prompt used, error message.
 4. Fall through to **Offline Manual Mode** above.
 
-> If the alternate platform watermarks outputs (e.g. Gemini web), the repository includes `scripts/gemini_watermark_remover.py`.
+> If the alternate platform watermarks outputs (e.g. Gemini web), remove the watermark with an external tool before placing the file; this repository does not bundle a watermark remover.
 
 #### Guardrails (All Modes)
 

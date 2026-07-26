@@ -1,4 +1,4 @@
-> See [`image-base.md`](./image-base.md) for the common framework. Technical SVG/PPT constraints are in [`shared-standards.md`](./shared-standards.md).
+> See [`image-base.md`](./image-base.md) for the common framework. Technical SVG/PPT constraints are in [`visual-quality-rules.md`](./visual-quality-rules.md) and [`svg-image-embedding.md`](./svg-image-embedding.md).
 
 # Image_Searcher Reference Manual
 
@@ -99,7 +99,7 @@ Then `build_query_progression` tries: original → simplified (4 words) → simp
 ## 5. Running `image_search.py`
 
 ```bash
-python3 scripts/image_search.py "<query>" \
+python3 scripts/ppt_master/image_search.py "<query>" \
   --filename <name>.jpg \
   --slide <slide_id> \
   --orientation landscape \

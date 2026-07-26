@@ -1,0 +1,319 @@
+<style>
+.picker-root { font-family: var(--font-family); color: var(--color-text); padding: 1rem; }
+.picker-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+.picker-subtitle { font-size: 13px; color: var(--color-text-muted); margin-bottom: 1.5rem; }
+.profile-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.profile-card {
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  padding: 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  background: var(--color-surface);
+}
+.profile-card:hover { border-color: var(--color-accent-light); }
+.profile-card.selected { border-color: var(--color-accent); background: var(--color-surface-elevated); }
+.profile-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.profile-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  background: var(--color-accent); color: var(--color-accent-text);
+}
+.profile-badge.default { background: var(--color-text-muted); }
+.profile-badge.consulting { background: #102A83; color: #fff; }
+.profile-badge.swiss { background: #002FA7; color: #fff; }
+.profile-badge.techblue { background: #1E3A5F; color: #fff; }
+.profile-name { font-size: 16px; font-weight: 600; }
+.profile-desc { font-size: 13px; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 0.75rem; }
+.profile-features { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.75rem; }
+.feature-tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 4px;
+  background: var(--color-hover); color: var(--color-text-muted);
+}
+.demo-preview {
+  width: 100%; height: 140px; border-radius: 6px;
+  border: 1px solid var(--color-border); margin-top: 0.5rem;
+  overflow: hidden; position: relative;
+}
+.demo-preview svg { width: 100%; height: 100%; }
+.theme-section { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--color-border); }
+.theme-label { font-size: 12px; font-weight: 500; color: var(--color-text-muted); margin-bottom: 8px; }
+.theme-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 4px;
+  border: 1.5px solid var(--color-border);
+  font-size: 12px; cursor: pointer; transition: border-color 0.15s;
+}
+.theme-chip:hover { border-color: var(--color-accent-light); }
+.theme-chip.selected { border-color: var(--color-accent); background: var(--color-surface-elevated); }
+.theme-swatch { width: 14px; height: 14px; border-radius: 3px; }
+.confirm-bar { margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem; }
+.btn-confirm {
+  padding: 0.5rem 1.5rem; background: var(--color-accent); color: var(--color-accent-text);
+  border: none; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.btn-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-skip {
+  padding: 0.5rem 1rem; background: transparent; color: var(--color-text-muted);
+  border: 1px solid var(--color-border); border-radius: 6px; font-size: 14px; cursor: pointer;
+}
+</style>
+
+<div class="picker-root">
+  <div class="picker-title">选择视觉风格</div>
+  <div class="picker-subtitle">每种风格有不同的排版规则、配色和版式体系，选定后全 deck 统一使用</div>
+  <div class="profile-grid" id="profileGrid"></div>
+  <div class="confirm-bar">
+    <button class="btn-skip" id="btnSkip">使用默认</button>
+    <button class="btn-confirm" id="btnConfirm" disabled>确认选择</button>
+  </div>
+</div>
+
+<script>
+const DATA = window.__WIDGET_DATA__ || {};
+const profiles = DATA.profiles || [
+  {
+    id: 'default',
+    name: 'GHB 默认',
+    badge: 'default',
+    badge_text: '默认',
+    desc: '使用 GHB 品牌模板自带的配色与版式。红/深灰品牌色，通用正文布局，适合大部分内部汇报场景。',
+    features: ['品牌红 #AB1F29', '无衬线体', '自由版式', '通用场景'],
+    demo_img: '',
+    themes: []
+  },
+  {
+    id: 'consulting-research-cn-v1',
+    name: '咨询研究型',
+    badge: 'consulting',
+    badge_text: '咨询',
+    desc: '复刻咨询研究报告版式：楷体/衬线意图、蓝灰色系、结论先行、底部来源标注。适合投研报告、战略分析、行业研究。',
+    features: ['楷体意图', '海军蓝+亮蓝', '结论式标题', '证据驱动', '来源页脚'],
+    demo_img: '',
+    themes: []
+  },
+  {
+    id: 'swiss-international-cn-v1',
+    name: '瑞士国际主义',
+    badge: 'swiss',
+    badge_text: '瑞士风',
+    desc: '16列严格网格、单一高饱和锚点色、字重阶梯“越大越细”、22种命名版式(S01-S22)。禁止阴影/渐变/圆角。适合产品发布、方法论、分析报告。',
+    features: ['16列网格', '越大越细', '22种版式', '无衬线 Inter', '直角设计'],
+    demo_img: '',
+    themes: [
+      { id: 'ikb', name: '克莱因蓝', color: '#002FA7', desc: '商业发布、AI产品、通用默认' },
+      { id: 'lemon-yellow', name: '柠檬黄', color: '#FFD500', desc: '年轻、运动、零售、消费品' },
+      { id: 'lemon-green', name: '柠檬绿', color: '#C5E803', desc: '生态、可持续、健康' },
+      { id: 'safety-orange', name: '安全橙', color: '#FF6B35', desc: '警示、新闻、工业、运动' }
+    ]
+  },
+  {
+    id: 'academic-tech-blueprint-cn-v1',
+    name: '学术技术蓝图',
+    badge: 'techblue',
+    badge_text: '技术',
+    desc: '白底正文面板+深海军蓝/技术蓝强调色。面向AI/ML论文解读、系统架构、技术方案分享。粗标题、等宽代码块、正交路由图表。15种命名版式(T01-T15)。',
+    features: ['深海军蓝', '等宽代码块', '正交路由图', '15种版式', 'Inter + JetBrains Mono'],
+    demo_img: '',
+    themes: [
+      { id: 'deep-navy', name: '深海军蓝', color: '#1E3A5F', desc: 'AI/ML论文、系统架构、通用技术' },
+      { id: 'electric-blue', name: '电光蓝', color: '#0066FF', desc: '云基础设施、网络、数据工程' }
+    ]
+  }
+];
+
+function buildDemoSvg(profileId, themeColor) {
+  const w = 640, h = 140;
+  if (profileId === 'default') {
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${w}" height="${h}" fill="#F5F5F5"/>
+      <rect x="16" y="12" width="80" height="10" rx="0" fill="#AB1F29" opacity="0.8"/>
+      <rect x="16" y="30" width="200" height="6" fill="#44546A"/>
+      <rect x="16" y="44" width="160" height="4" fill="#999"/>
+      <rect x="16" y="52" width="140" height="4" fill="#999"/>
+      <rect x="16" y="66" width="130" height="50" fill="#fff" stroke="#ddd" stroke-width="1"/>
+      <rect x="156" y="66" width="130" height="50" fill="#fff" stroke="#ddd" stroke-width="1"/>
+      <rect x="296" y="66" width="130" height="50" fill="#fff" stroke="#ddd" stroke-width="1"/>
+      <rect x="24" y="74" width="50" height="5" fill="#AB1F29"/>
+      <rect x="24" y="84" width="100" height="3" fill="#aaa"/>
+      <rect x="24" y="90" width="90" height="3" fill="#aaa"/>
+      <rect x="164" y="74" width="50" height="5" fill="#AB1F29"/>
+      <rect x="164" y="84" width="100" height="3" fill="#aaa"/>
+      <rect x="164" y="90" width="80" height="3" fill="#aaa"/>
+      <rect x="304" y="74" width="50" height="5" fill="#AB1F29"/>
+      <rect x="304" y="84" width="100" height="3" fill="#aaa"/>
+      <rect x="304" y="90" width="95" height="3" fill="#aaa"/>
+      <text x="580" y="132" font-size="9" fill="#999" text-anchor="end">GHB Template</text>
+    </svg>`;
+  }
+  if (profileId === 'consulting-research-cn-v1') {
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${w}" height="${h}" fill="#FFFFFF"/>
+      <rect x="16" y="8" width="60" height="8" fill="#C9C9C9" opacity="0.5"/>
+      <text x="16" y="32" font-size="11" fill="#1F1F1F" font-weight="600" font-style="italic">机会真实，但回报取决于商业化能否跑赢资本消耗</text>
+      <line x1="16" y1="38" x2="420" y2="38" stroke="#C9C9C9" stroke-width="0.5"/>
+      <rect x="16" y="46" width="12" height="50" fill="#102A83"/>
+      <rect x="32" y="46" width="80" height="50" fill="#00A6E8" opacity="0.15"/>
+      <rect x="32" y="50" width="60" height="4" fill="#5C5C5C"/>
+      <rect x="32" y="58" width="70" height="3" fill="#999"/>
+      <rect x="130" y="46" width="12" height="35" fill="#00A6E8"/>
+      <rect x="146" y="46" width="80" height="35" fill="#102A83" opacity="0.1"/>
+      <rect x="146" y="50" width="55" height="4" fill="#5C5C5C"/>
+      <rect x="146" y="58" width="65" height="3" fill="#999"/>
+      <rect x="244" y="46" width="12" height="25" fill="#C9C9C9"/>
+      <rect x="260" y="46" width="80" height="25" fill="#F5F5F5"/>
+      <rect x="260" y="50" width="50" height="4" fill="#5C5C5C"/>
+      <rect x="260" y="58" width="60" height="3" fill="#999"/>
+      <line x1="16" y1="118" x2="400" y2="118" stroke="#C9C9C9" stroke-width="0.5"/>
+      <text x="16" y="130" font-size="8" fill="#999">来源：OpenAI 公开披露、SoftBank 公告</text>
+      <text x="610" y="130" font-size="8" fill="#999" text-anchor="end">2/8</text>
+    </svg>`;
+  }
+  if (profileId === 'swiss-international-cn-v1') {
+    const ac = themeColor || '#002FA7';
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${w}" height="${h}" fill="#F8F8F8"/>
+      <g opacity="0.3">${Array.from({length:27},(_,i)=>`<line x1="${24+i*24}" y1="0" x2="${24+i*24}" y2="${h}" stroke="#E0E0E0" stroke-width="0.3"/>`).join('')}</g>
+      <text x="24" y="26" font-size="22" fill="#0a0a0b" font-weight="200">74%</text>
+      <text x="90" y="22" font-size="9" fill="#666" font-weight="500">时间节省</text>
+      <rect x="24" y="38" width="200" height="2" fill="${ac}"/>
+      <text x="24" y="56" font-size="9" fill="#0a0a0b" font-weight="400">结构化工具相较手写节省约 74% 时间</text>
+      <rect x="24" y="66" width="160" height="14" fill="${ac}"/>
+      <text x="30" y="76" font-size="8" fill="#fff" font-weight="500">结构化工具  6.2h</text>
+      <rect x="24" y="84" width="80" height="14" fill="#E0E0E0"/>
+      <text x="30" y="94" font-size="8" fill="#666" font-weight="500">半手动  12h</text>
+      <rect x="24" y="102" width="250" height="14" fill="#E0E0E0"/>
+      <text x="30" y="112" font-size="8" fill="#666" font-weight="500">手动周报  24h</text>
+      <line x1="24" y1="126" x2="400" y2="126" stroke="#E0E0E0" stroke-width="0.5"/>
+      <text x="24" y="135" font-size="7" fill="#999">来源：团队效率调研</text>
+      <text x="610" y="135" font-size="7" fill="#999" text-anchor="end">S07</text>
+    </svg>`;
+  }
+  if (profileId === 'academic-tech-blueprint-cn-v1') {
+    const pc = themeColor || '#1E3A5F';
+    const sc = pc === '#1E3A5F' ? '#4A90D9' : '#00D1FF';
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${w}" height="${h}" fill="#FFFFFF"/>
+      <rect x="16" y="10" width="250" height="7" fill="${pc}"/>
+      <text x="16" y="15" font-size="9" fill="#fff" font-weight="600">三层技术能力栏：基础模型 → API 平台 → 应用生态</text>
+      <line x1="16" y1="24" x2="300" y2="24" stroke="${pc}" stroke-width="1.5"/>
+      <rect x="50" y="34" width="100" height="24" fill="none" stroke="${pc}" stroke-width="1"/>
+      <rect x="50" y="34" width="100" height="24" fill="${pc}" opacity="0.08"/>
+      <text x="75" y="49" font-size="8" fill="#1A1A1A">基础模型</text>
+      <rect x="200" y="34" width="100" height="24" fill="none" stroke="${pc}" stroke-width="1"/>
+      <rect x="200" y="34" width="100" height="24" fill="${pc}" opacity="0.08"/>
+      <text x="225" y="49" font-size="8" fill="#1A1A1A">API 平台</text>
+      <rect x="350" y="34" width="100" height="24" fill="none" stroke="${sc}" stroke-width="1.5"/>
+      <rect x="350" y="34" width="100" height="24" fill="${sc}" opacity="0.12"/>
+      <text x="372" y="49" font-size="8" fill="#1A1A1A">应用生态</text>
+      <line x1="150" y1="46" x2="200" y2="46" stroke="${pc}" stroke-width="1" marker-end="url(#arw)"/>
+      <line x1="300" y1="46" x2="350" y2="46" stroke="${pc}" stroke-width="1" marker-end="url(#arw)"/>
+      <defs><marker id="arw" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="${pc}"/></marker></defs>
+      <rect x="50" y="72" width="200" height="38" fill="#F3F4F6"/>
+      <text x="58" y="84" font-size="7" fill="#9CA3AF" font-family="monospace">1</text>
+      <text x="70" y="84" font-size="7" fill="${pc}" font-family="monospace">from</text>
+      <text x="92" y="84" font-size="7" fill="#1A1A1A" font-family="monospace"> openai </text>
+      <text x="130" y="84" font-size="7" fill="${pc}" font-family="monospace">import</text>
+      <text x="156" y="84" font-size="7" fill="#1A1A1A" font-family="monospace"> OpenAI</text>
+      <text x="58" y="96" font-size="7" fill="#9CA3AF" font-family="monospace">2</text>
+      <text x="70" y="96" font-size="7" fill="#1A1A1A" font-family="monospace">client = OpenAI()</text>
+      <text x="58" y="108" font-size="7" fill="#9CA3AF" font-family="monospace">3</text>
+      <text x="70" y="108" font-size="7" fill="#9CA3AF" font-family="monospace"># 初始化完成</text>
+      <line x1="16" y1="126" x2="400" y2="126" stroke="#E5E7EB" stroke-width="0.5"/>
+      <text x="16" y="135" font-size="7" fill="#6B7280">来源：OpenAI API Docs</text>
+      <text x="610" y="135" font-size="7" fill="#6B7280" text-anchor="end">T03</text>
+    </svg>`;
+  }
+  return '';
+}
+
+let selectedProfile = null;
+let selectedTheme = null;
+
+function render() {
+  const grid = document.getElementById('profileGrid');
+  grid.innerHTML = '';
+  profiles.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'profile-card' + (selectedProfile === p.id ? ' selected' : '');
+    card.dataset.profileId = p.id;
+
+    const currentTheme = (selectedProfile === p.id && selectedTheme)
+      ? (p.themes || []).find(t => t.id === selectedTheme)
+      : (p.themes && p.themes[0]);
+    const themeColor = currentTheme ? currentTheme.color : null;
+
+    let html = `
+      <div class="profile-header">
+        <span class="profile-badge ${p.badge}">${p.badge_text}</span>
+        <span class="profile-name">${p.name}</span>
+      </div>
+      <div class="profile-desc">${p.desc}</div>
+      <div class="profile-features">${p.features.map(f => `<span class="feature-tag">${f}</span>`).join('')}</div>
+      <div class="demo-preview">${buildDemoSvg(p.id, themeColor)}</div>
+    `;
+
+    if (p.demo_img) {
+      html += `<img style="width:100%;border-radius:6px;border:1px solid var(--color-border);margin-top:6px" src="${p.demo_img}" alt="${p.name}">`;
+    }
+
+    if (p.themes && p.themes.length > 0) {
+      html += `
+        <div class="theme-section">
+          <div class="theme-label">配色主题（${p.id === selectedProfile ? '请选择' : '选中后可选'}）</div>
+          <div class="theme-options">
+            ${p.themes.map(t => `
+              <div class="theme-chip ${selectedProfile === p.id && selectedTheme === t.id ? 'selected' : ''}"
+                   data-theme-id="${t.id}" data-profile-id="${p.id}" title="${t.desc}">
+                <span class="theme-swatch" style="background:${t.color}"></span>
+                <span>${t.name}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    card.innerHTML = html;
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.theme-chip')) return;
+      selectProfile(p.id, p.themes && p.themes.length > 0 ? p.themes[0].id : null);
+    });
+    grid.appendChild(card);
+  });
+
+  document.querySelectorAll('.theme-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const pid = chip.dataset.profileId;
+      const tid = chip.dataset.themeId;
+      selectProfile(pid, tid);
+    });
+  });
+
+  document.getElementById('btnConfirm').disabled = !selectedProfile;
+}
+
+function selectProfile(profileId, themeId) {
+  selectedProfile = profileId;
+  const p = profiles.find(x => x.id === profileId);
+  if (p && p.themes && p.themes.length > 0) {
+    selectedTheme = themeId || p.themes[0].id;
+  } else {
+    selectedTheme = null;
+  }
+  render();
+}
+
+document.getElementById('btnConfirm').addEventListener('click', () => {
+  const result = { action: 'select_visual_profile', visual_profile: selectedProfile };
+  if (selectedTheme) result.anchor_theme = selectedTheme;
+  sendToAgent(result, { submit: true });
+});
+
+document.getElementById('btnSkip').addEventListener('click', () => {
+  sendToAgent({ action: 'select_visual_profile', visual_profile: 'default' }, { submit: true });
+});
+
+render();
+</script>
