@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-labelledby="mtitle mdesc">
+  <title id="mtitle">三种工作流模式</title>
+  <desc id="mdesc">quick 草稿预览，standard 默认正式演示，strict 外部发布与审计敏感交付。</desc>
+
+  <rect width="1200" height="240" rx="24" fill="#F6F0E6"/>
+  <rect x="0" y="0" width="8" height="240" fill="#AB1F29"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif">
+    <!-- quick -->
+    <rect x="36" y="28" width="360" height="184" rx="16" fill="#FFFFFF" stroke="#D9CBB6"/>
+    <text x="60" y="68" fill="#8A8074" font-size="15" font-weight="600" letter-spacing="1.5">QUICK</text>
+    <text x="60" y="108" fill="#1C1A17" font-size="28" font-weight="700">草稿预览</text>
+    <text x="60" y="144" fill="#44546A" font-size="16">来源 + 逐页 SVG 即可构建</text>
+    <text x="60" y="172" fill="#8A8074" font-size="15">硬门：可打开 · 无明显越界</text>
+    <text x="60" y="196" fill="#8A8074" font-size="15">不是发布模式</text>
+
+    <!-- standard -->
+    <rect x="420" y="28" width="360" height="184" rx="16" fill="#AB1F29"/>
+    <text x="444" y="68" fill="#F3C6CA" font-size="15" font-weight="600" letter-spacing="1.5">STANDARD · 默认</text>
+    <text x="444" y="108" fill="#FFF8F0" font-size="28" font-weight="700">正式演示</text>
+    <text x="444" y="144" fill="#FFE8EA" font-size="16">brief.json + deck_plan.json</text>
+    <text x="444" y="172" fill="#F3C6CA" font-size="15">可编辑 · 溢出 · 渲染 · 人工复核</text>
+    <text x="444" y="196" fill="#F3C6CA" font-size="15">plan 自动投影兼容合同</text>
+
+    <!-- strict -->
+    <rect x="804" y="28" width="360" height="184" rx="16" fill="#FFFFFF" stroke="#D9CBB6"/>
+    <text x="828" y="68" fill="#8A8074" font-size="15" font-weight="600" letter-spacing="1.5">STRICT</text>
+    <text x="828" y="108" fill="#1C1A17" font-size="28" font-weight="700">审计发布</text>
+    <text x="828" y="144" fill="#44546A" font-size="16">完整视觉合同与证据 DAG</text>
+    <text x="828" y="172" fill="#8A8074" font-size="15">warning 处置 · 强制 review</text>
+    <text x="828" y="196" fill="#8A8074" font-size="15">外部发布 / 敏感交付</text>
+  </g>
+</svg>

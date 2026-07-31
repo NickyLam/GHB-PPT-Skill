@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="ptitle pdesc">
+  <title id="ptitle">GHB PPT 交付流水线</title>
+  <desc id="pdesc">从源材料到 final.pptx：确认与规划、逐页 SVG、模板封面、OOXML 合并、验证渲染与报告。</desc>
+
+  <rect width="1200" height="320" rx="24" fill="#1C1A17"/>
+  <rect x="0" y="0" width="8" height="320" fill="#AB1F29"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', sans-serif">
+    <text x="48" y="48" fill="#F3E7D8" font-size="22" font-weight="600">交付流水线</text>
+    <text x="48" y="76" fill="#9A9084" font-size="16">template 保真 + SVG 可编辑正文 + 证据可恢复</text>
+  </g>
+
+  <!-- stage boxes -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif">
+    <!-- 1 -->
+    <rect x="48" y="110" width="190" height="140" rx="14" fill="#2A2622" stroke="#4A433C"/>
+    <circle cx="78" cy="142" r="14" fill="#AB1F29"/>
+    <text x="78" y="147" text-anchor="middle" fill="#FFF8F0" font-size="14" font-weight="700">1</text>
+    <text x="104" y="148" fill="#F3E7D8" font-size="18" font-weight="600">确认规划</text>
+    <text x="68" y="186" fill="#B7AFA4" font-size="15">brief + deck_plan</text>
+    <text x="68" y="212" fill="#8A8074" font-size="14">一次确认受众、</text>
+    <text x="68" y="232" fill="#8A8074" font-size="14">页数与视觉风格</text>
+
+    <!-- arrow -->
+    <path d="M250 180 L276 180" stroke="#AB1F29" stroke-width="2"/>
+    <path d="M270 172 L280 180 L270 188" fill="none" stroke="#AB1F29" stroke-width="2"/>
+
+    <!-- 2 -->
+    <rect x="290" y="110" width="190" height="140" rx="14" fill="#2A2622" stroke="#4A433C"/>
+    <circle cx="320" cy="142" r="14" fill="#AB1F29"/>
+    <text x="320" y="147" text-anchor="middle" fill="#FFF8F0" font-size="14" font-weight="700">2</text>
+    <text x="346" y="148" fill="#F3E7D8" font-size="18" font-weight="600">逐页 SVG</text>
+    <text x="310" y="186" fill="#B7AFA4" font-size="15">ppt-master 创作</text>
+    <text x="310" y="212" fill="#8A8074" font-size="14">内容驱动构图</text>
+    <text x="310" y="232" fill="#8A8074" font-size="14">svg_output 不可变</text>
+
+    <path d="M492 180 L518 180" stroke="#AB1F29" stroke-width="2"/>
+    <path d="M512 172 L522 180 L512 188" fill="none" stroke="#AB1F29" stroke-width="2"/>
+
+    <!-- 3 -->
+    <rect x="532" y="110" width="190" height="140" rx="14" fill="#2A2622" stroke="#4A433C"/>
+    <circle cx="562" cy="142" r="14" fill="#AB1F29"/>
+    <text x="562" y="147" text-anchor="middle" fill="#FFF8F0" font-size="14" font-weight="700">3</text>
+    <text x="588" y="148" fill="#F3E7D8" font-size="18" font-weight="600">GHB 构建</text>
+    <text x="552" y="186" fill="#B7AFA4" font-size="15">封面 · finalize</text>
+    <text x="552" y="212" fill="#8A8074" font-size="14">DrawingML 导出</text>
+    <text x="552" y="232" fill="#8A8074" font-size="14">母版主题注入</text>
+
+    <path d="M734 180 L760 180" stroke="#AB1F29" stroke-width="2"/>
+    <path d="M754 172 L764 180 L754 188" fill="none" stroke="#AB1F29" stroke-width="2"/>
+
+    <!-- 4 -->
+    <rect x="774" y="110" width="190" height="140" rx="14" fill="#2A2622" stroke="#4A433C"/>
+    <circle cx="804" cy="142" r="14" fill="#AB1F29"/>
+    <text x="804" y="147" text-anchor="middle" fill="#FFF8F0" font-size="14" font-weight="700">4</text>
+    <text x="830" y="148" fill="#F3E7D8" font-size="18" font-weight="600">验证交付</text>
+    <text x="794" y="186" fill="#B7AFA4" font-size="15">validate · render</text>
+    <text x="794" y="212" fill="#8A8074" font-size="14">质量报告 + 断点</text>
+    <text x="794" y="232" fill="#8A8074" font-size="14">.ghb/state 恢复</text>
+
+    <path d="M976 180 L1002 180" stroke="#AB1F29" stroke-width="2"/>
+    <path d="M996 172 L1006 180 L996 188" fill="none" stroke="#AB1F29" stroke-width="2"/>
+
+    <!-- output -->
+    <rect x="1016" y="128" width="140" height="104" rx="14" fill="#AB1F29"/>
+    <text x="1086" y="172" text-anchor="middle" fill="#FFF8F0" font-size="16" font-weight="600">final.pptx</text>
+    <text x="1086" y="198" text-anchor="middle" fill="#F3C6CA" font-size="13">+ PNG / report</text>
+  </g>
+</svg>
